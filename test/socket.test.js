@@ -54,3 +54,50 @@ test('the opponent sees a disconnection', async () => {
     await ctx.stop();
   }
 });
+
+test('a full game over sockets, then a rematch with a new board', async () => {
+  const ctx = await startServer();
+  try {
+    const [a, b] = [ctx.client(), ctx.client()];
+    const { code } = await emit(a, 'room:create', { name: 'Ana', boardSize: 12 });
+    const started = next(a, 'room:state', (s) => s.game);
+    await emit(b, 'room:join', { code, name: 'Bob' });
+    const first = await started;
+    const [asker, answerer] = first.game.turn === 'you' ? [a, b] : [b, a];
+
+    const asked = next(answerer, 'room:state', (s) => s.game.phase === 'answer');
+    assert.equal((await emit(answerer, 'game:ask', { text: 'Spell?' })).error, 'not_your_turn');
+    assert.equal((await emit(asker, 'game:ask', { text: 'Is it a spell?' })).ok, true);
+    const pending = await asked;
+    assert.deepEqual(pending.game.question, { text: 'Is it a spell?', by: 'opponent' });
+
+    const answered = next(asker, 'room:state', (s) => s.game.phase === 'ask');
+    assert.equal((await emit(answerer, 'game:answer', { yes: true })).ok, true);
+    assert.equal((await answered).game.turn, 'opponent');
+
+    // The answerer now plays: flip a card, then guess right.
+    const room = ctx.server.rooms.get(code);
+    const answererId = room.players.find((p) => p.socketId === answerer.id).id;
+    const askerId = room.players.find((p) => p.socketId === asker.id).id;
+    const flipped = next(asker, 'room:state', (s) => s.game.opponentRemaining === 11);
+    await emit(answerer, 'game:flip', { key: first.board[0].key, down: true });
+    await flipped;
+    assert.equal((await emit(answerer, 'game:guess', { key: 'not-a-card' })).error, 'invalid_card');
+    const over = next(asker, 'room:state', (s) => s.game.phase === 'over');
+    await emit(answerer, 'game:guess', { key: room.game.secrets[askerId] });
+    const end = await over;
+    assert.equal(end.game.winner, 'opponent');
+    assert.equal(end.game.opponentSecret, room.game.secrets[answererId]);
+
+    const oldBoard = end.board.map((c) => c.key).join();
+    const rematch = next(a, 'room:state', (s) => s.game.phase === 'ask');
+    await emit(a, 'game:rematch');
+    await emit(b, 'game:rematch');
+    const fresh = await rematch;
+    assert.equal(fresh.board.length, 12);
+    assert.notEqual(fresh.board.map((c) => c.key).join(), oldBoard);
+    assert.deepEqual(fresh.game.log, []);
+  } finally {
+    await ctx.stop();
+  }
+});

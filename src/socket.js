@@ -1,7 +1,8 @@
 import { RoomError } from './rooms.js';
+import { GameError, ask, answer, guess, flip, requestRematch } from './game.js';
 
 function errorPayload(err) {
-  if (err instanceof RoomError) return { ok: false, error: err.code, message: err.message };
+  if (err instanceof RoomError || err instanceof GameError) return { ok: false, error: err.code, message: err.message };
   console.error(err);
   return { ok: false, error: 'server_error', message: 'Something went wrong.' };
 }
@@ -48,6 +49,27 @@ export function attachSocketHandlers(io, rooms) {
       seat(socket, room, player);
       broadcast(room);
       return { code: room.code, playerId: player.id };
+    }));
+
+    // Game actions: find the caller's room and seat, apply the rule, then sync both players.
+    function gameAction(fn) {
+      return handle((payload) => {
+        const room = socket.data.code && rooms.rooms.get(socket.data.code);
+        if (!room) throw new RoomError('not_in_room', 'You are not in a room.');
+        if (!room.game) throw new RoomError('not_started', 'The game has not started yet.');
+        fn(room, socket.data.playerId, payload);
+        rooms.touch(room);
+        broadcast(room);
+        return {};
+      });
+    }
+
+    socket.on('game:ask', gameAction((room, id, { text }) => ask(room.game, id, text)));
+    socket.on('game:answer', gameAction((room, id, { yes }) => answer(room.game, id, yes)));
+    socket.on('game:guess', gameAction((room, id, { key }) => guess(room.game, id, key)));
+    socket.on('game:flip', gameAction((room, id, { key, down }) => flip(room.game, id, key, down === true)));
+    socket.on('game:rematch', gameAction((room, id) => {
+      if (requestRematch(room.game, id)) rooms.deal(room);
     }));
 
     socket.on('room:leave', handle(() => {
