@@ -20,13 +20,31 @@ The work is tracked as GitHub issues, done in this order:
 4. Game engine: secret cards, turns, questions and answers, guesses, rematch
 5. Mobile-first game UI
 6. Reconnection and robustness
-7. Deploy with Dokploy
+7. Deploy with Dokploy (https://cr-guesswho.victor.tf)
 
 ## Stack
 
 - Node.js 24, Express and Socket.IO. The server is authoritative and keeps rooms in memory.
 - A plain HTML, CSS and JavaScript client with no build step.
 - Tests with `node --test`.
+
+## Development
+
+```sh
+npm install
+npm run dev        # http://localhost:3000, restarts on change
+npm test           # node --test
+npm run import-cards   # refresh data/cards.json and public/cards/*.webp from RoyaleAPI
+```
+
+To play on two phones on the same Wi-Fi network, open `http://<your-computer-ip>:3000` on both.
+
+## Deployment
+
+The app is a single Node.js process. Rooms live in memory, so run **one replica**. A restart ends the games in progress.
+
+- `Dockerfile`: Node 24 alpine, production dependencies only, runs as the `node` user, listens on `PORT` (default 3000), `HEALTHCHECK` on `GET /healthz`.
+- **Dokploy**: an application with source *Git* (`https://github.com/victorboudet/cr-guesswho.git`), build type *Dockerfile*, auto-deploy on push, and the domain `cr-guesswho.victor.tf` with HTTPS (Let's Encrypt) to container port 3000. Traefik passes WebSocket upgrades through, so Socket.IO needs no extra configuration.
 
 ## Legal
 
