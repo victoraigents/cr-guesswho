@@ -1,9 +1,9 @@
-import { html } from './js/dom.js';
 import { homeView, waitingView } from './js/lobby.js';
-import { boardView } from './js/board.js';
+import { createGameScreen } from './js/game.js';
 
 const socket = window.io();
 const root = document.getElementById('app');
+const toastEl = document.getElementById('toast');
 const params = new URLSearchParams(location.search);
 
 const state = {
@@ -13,28 +13,72 @@ const state = {
   room: null,
   error: '',
   busy: false,
-  toast: '',
 };
+
+// The game screen updates itself in place; the lobby screens are re-rendered.
+let gameScreen = null;
+let gameRoomCode = null;
 
 function inviteLink(code) {
   return `${location.origin}/?room=${code}`;
 }
 
 function render() {
-  let view;
-  if (!state.room) view = homeView(state);
-  else if (state.room.status === 'waiting') view = waitingView({ room: state.room, canShare: !!navigator.share });
-  else view = boardView(state.room);
-  root.innerHTML = String(html`${view}<div class="toast ${state.toast ? 'show' : ''}" role="status">${state.toast}</div>`);
+  const inGame = state.room?.status === 'playing';
+  document.body.classList.toggle('in-game', inGame);
+  if (inGame) {
+    if (!gameScreen || gameRoomCode !== state.room.code) {
+      closeGame();
+      const container = document.createElement('div');
+      container.className = 'game-root';
+      root.replaceChildren(container);
+      gameScreen = createGameScreen(container, { send, leave: leaveRoom, toast });
+      gameRoomCode = state.room.code;
+      keepAwake();
+    }
+    gameScreen.update(state.room);
+    return;
+  }
+  closeGame();
+  const view = state.room
+    ? waitingView({ room: state.room, canShare: !!navigator.share })
+    : homeView(state);
+  root.innerHTML = String(view);
+}
+
+function closeGame() {
+  if (!gameScreen) return;
+  gameScreen.destroy();
+  gameScreen = null;
+  gameRoomCode = null;
+  releaseWakeLock();
 }
 
 let toastTimer;
 function toast(message) {
-  state.toast = message;
-  render();
+  toastEl.textContent = message;
+  toastEl.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { state.toast = ''; render(); }, 2200);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
 }
+
+// Keep the phone screen on during a game, where supported.
+let wakeLock = null;
+async function keepAwake() {
+  try {
+    if ('wakeLock' in navigator && document.visibilityState === 'visible' && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  } catch { /* not allowed: ignore */ }
+}
+function releaseWakeLock() {
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && gameScreen) keepAwake();
+});
 
 function readName() {
   const input = document.getElementById('name');
@@ -49,24 +93,29 @@ function readName() {
   return true;
 }
 
-function request(event, payload) {
-  state.busy = true;
-  state.error = '';
-  render();
+/** Emits an event and resolves with the server's { ok, ... } reply. */
+function send(event, payload = {}) {
   return new Promise((resolve) => {
     socket.timeout(8000).emit(event, payload, (err, res) => {
-      state.busy = false;
-      if (err) res = { ok: false, message: 'The server is not responding. Check your connection.' };
-      if (!res.ok) state.error = res.message;
-      render();
-      resolve(res);
+      resolve(err ? { ok: false, message: 'The server is not responding. Check your connection.' } : res);
     });
   });
 }
 
+/** Like send, for lobby screens: shows a busy state and the error message. */
+async function request(event, payload) {
+  state.busy = true;
+  state.error = '';
+  render();
+  const res = await send(event, payload);
+  state.busy = false;
+  if (!res.ok) state.error = res.message;
+  render();
+  return res;
+}
+
 function setUrl(code) {
-  const url = code ? `/?room=${code}` : '/';
-  history.replaceState(null, '', url);
+  history.replaceState(null, '', code ? `/?room=${code}` : '/');
 }
 
 async function createRoom() {
@@ -85,18 +134,18 @@ async function joinRoom(code) {
 }
 
 async function leaveRoom() {
-  await request('room:leave', {});
+  await send('room:leave');
   state.room = null;
+  state.error = '';
   setUrl('');
   render();
 }
 
 root.addEventListener('click', async (event) => {
   const target = event.target.closest('[data-action]');
-  if (!target) return;
+  if (!target || target.closest('.game-root')) return;
   const { action } = target.dataset;
   if (action === 'size') {
-    state.name = document.getElementById('name')?.value ?? state.name;
     state.boardSize = Number(target.dataset.size);
     localStorage.setItem('cs:size', String(state.boardSize));
     render();
@@ -113,14 +162,15 @@ root.addEventListener('click', async (event) => {
       await navigator.clipboard.writeText(inviteLink(state.room.code));
       toast('Link copied');
     } catch {
-      toast(`Code: ${state.room.code}`);
+      toast(`Room code: ${state.room.code}`);
     }
   }
 });
 
 root.addEventListener('submit', (event) => {
+  if (event.target.dataset.form !== 'join') return;
   event.preventDefault();
-  if (event.target.dataset.form === 'join') joinRoom(event.target.code.value);
+  joinRoom(event.target.code.value);
 });
 
 root.addEventListener('input', (event) => {
