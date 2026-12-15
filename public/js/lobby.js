@@ -5,6 +5,7 @@ export const BOARD_SIZES = [12, 16, 20, 24, 30];
 /** Room options, shown as switches when creating a room. */
 export const ROOM_OPTIONS = [
   { key: 'chooseSecret', label: 'Choose your own card', hint: 'Each player picks their secret card instead of getting a random one.' },
+  { key: 'warnRuledOut', label: 'Warn when your card is ruled out', hint: 'Get an alert if your opponent rules out your secret card, usually a sign of a wrong answer.' },
   { key: 'faceToFace', label: 'Face to face', hint: 'Sitting together? Ask questions out loud: no turns, just your board, your card and Guess.' },
 ];
 

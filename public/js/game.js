@@ -39,6 +39,7 @@ export function createGameScreen(root, { send, leave, toast }) {
     boardSig: '',
     panelSig: '',
     lastPrompt: '',
+    warned: false,
   };
   const pendingFlips = new Map(); // key -> { down, count }
   let room = null;
@@ -151,13 +152,20 @@ export function createGameScreen(root, { send, leave, toast }) {
     return '';
   }
 
+  /** Alert shown to the owner of a secret card the opponent has ruled out. */
+  function ruledOutWarning() {
+    const g = game();
+    if (!g.yourCardRuledOut || g.phase === 'over') return '';
+    return html`<p class="warn-banner" role="alert"><b>⚠ ${oppName()} ruled out your card!</b> A question may have been misunderstood.</p>`;
+  }
+
   function secretButton() {
     if (!game().secret) {
       return html`<div class="secret empty" aria-label="No secret card yet"><b>?</b><span>No card yet</span></div>`;
     }
     const card = cards.get(game().secret);
     return html`
-      <button type="button" class="secret ${ui.secretShown ? 'shown' : ''}" data-action="secret"
+      <button type="button" class="secret ${ui.secretShown ? 'shown' : ''} ${game().yourCardRuledOut && game().phase !== 'over' ? 'warned' : ''}" data-action="secret"
         aria-label="${ui.secretShown ? `Your card: ${card.name}. Tap to hide` : 'Show your secret card'}">
         <img src="${card.image}" alt="" width="150" height="180">
         <span>${ui.secretShown ? 'Your card' : 'Tap to see'}</span>
@@ -227,7 +235,7 @@ export function createGameScreen(root, { send, leave, toast }) {
   function renderPanel() {
     const kind = actionKind();
     const g = game();
-    const sig = [kind, g.log.length, ui.secretShown, oppName(), g.secret, g.question?.text, g.opponentReady].join('|');
+    const sig = [kind, g.log.length, ui.secretShown, oppName(), g.secret, g.question?.text, g.opponentReady, g.yourCardRuledOut].join('|');
     if (sig === ui.panelSig) return;
     // Keep what the player is typing across re-renders.
     const input = els.panel.querySelector('input[name="q"]');
@@ -238,6 +246,7 @@ export function createGameScreen(root, { send, leave, toast }) {
       <div class="panel-top">
         ${secretButton()}
         <div class="panel-main">
+          ${ruledOutWarning()}
           ${lastExchange()}
           ${actionArea(kind)}
         </div>
@@ -338,6 +347,12 @@ export function createGameScreen(root, { send, leave, toast }) {
   }
 
   function notify(prevRoom) {
+    const warned = game().yourCardRuledOut === true && game().phase !== 'over';
+    if (warned && !ui.warned && prevRoom) {
+      vibrate([60, 40, 60, 40, 60]);
+      toast(`${oppName()} ruled out your card!`);
+    }
+    ui.warned = warned;
     const prompt = (() => {
       const kind = actionKind();
       return ['ask', 'must-answer', 'guess', 'choose'].includes(kind) ? `${kind}:${game().log.length}` : '';
@@ -507,7 +522,7 @@ export function createGameScreen(root, { send, leave, toast }) {
       cards = new Map(room.board.map((card) => [card.key, card]));
       if (room.board.map((c) => c.key).join() !== ui.boardSig) {
         // New game (first deal or rematch): reset local state.
-        Object.assign(ui, { guessMode: false, secretShown: false, sheet: null, resultDismissed: false, panelSig: '' });
+        Object.assign(ui, { guessMode: false, secretShown: false, sheet: null, resultDismissed: false, panelSig: '', warned: false });
         pendingFlips.clear();
       }
       const canGuess = game().phase === 'play' || (game().phase === 'ask' && game().turn === 'you');
