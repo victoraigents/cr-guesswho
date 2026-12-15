@@ -1,0 +1,139 @@
+// Pure game rules. A game is a plain object changed by the functions below.
+// The room layer owns players, sockets and boards; this module only knows ids.
+
+export const MAX_QUESTION_LENGTH = 140;
+export const MAX_LOG_ENTRIES = 300;
+
+export class GameError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export function createGame({ board, playerIds, rng = Math.random }) {
+  if (!Array.isArray(board) || board.length < 2) throw new GameError('invalid_board', 'Board too small.');
+  if (!Array.isArray(playerIds) || playerIds.length !== 2 || playerIds[0] === playerIds[1]) {
+    throw new GameError('invalid_players', 'A game needs two players.');
+  }
+  const keys = board.map((card) => card.key);
+  // Two different secret cards, both from the shared board.
+  const first = Math.floor(rng() * keys.length);
+  let second = Math.floor(rng() * (keys.length - 1));
+  if (second >= first) second += 1;
+  const [a, b] = playerIds;
+  return {
+    keys,
+    players: [a, b],
+    secrets: { [a]: keys[first], [b]: keys[second] },
+    turn: playerIds[Math.floor(rng() * 2)],
+    phase: 'ask', // 'ask' -> 'answer' -> 'ask' ... -> 'over'
+    question: null,
+    flipped: { [a]: new Set(), [b]: new Set() },
+    log: [],
+    winner: null,
+    rematch: new Set(),
+  };
+}
+
+export function opponentOf(game, playerId) {
+  return game.players.find((id) => id !== playerId);
+}
+
+function assertPlayer(game, playerId) {
+  if (!game.players.includes(playerId)) throw new GameError('not_a_player', 'You are not in this game.');
+}
+
+function assertKey(game, key) {
+  if (typeof key !== 'string' || !game.keys.includes(key)) {
+    throw new GameError('invalid_card', 'This card is not on the board.');
+  }
+}
+
+function addLog(game, entry) {
+  game.log.push(entry);
+  if (game.log.length > MAX_LOG_ENTRIES) game.log.shift();
+}
+
+export function cleanQuestion(text) {
+  const cleaned = typeof text === 'string'
+    ? text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
+    : '';
+  if (!cleaned) throw new GameError('invalid_question', 'Type a question first.');
+  if (cleaned.length > MAX_QUESTION_LENGTH) {
+    throw new GameError('invalid_question', `Questions are limited to ${MAX_QUESTION_LENGTH} characters.`);
+  }
+  return cleaned;
+}
+
+/** The player whose turn it is asks a yes/no question. */
+export function ask(game, playerId, text) {
+  assertPlayer(game, playerId);
+  if (game.phase === 'over') throw new GameError('game_over', 'The game is over.');
+  if (game.turn !== playerId) throw new GameError('not_your_turn', 'Wait for your turn.');
+  if (game.phase !== 'ask') throw new GameError('waiting_answer', 'Wait for the answer to your question.');
+  const question = cleanQuestion(text);
+  game.question = { by: playerId, text: question };
+  game.phase = 'answer';
+  addLog(game, { kind: 'question', by: playerId, text: question });
+}
+
+/** The other player answers the pending question; then it is their turn. */
+export function answer(game, playerId, yes) {
+  assertPlayer(game, playerId);
+  if (game.phase !== 'answer') throw new GameError('no_question', 'There is no question to answer.');
+  if (game.question.by === playerId) throw new GameError('not_your_turn', 'Your opponent must answer.');
+  if (typeof yes !== 'boolean') throw new GameError('invalid_answer', 'Answer yes or no.');
+  addLog(game, { kind: 'answer', by: playerId, yes });
+  game.question = null;
+  game.turn = playerId;
+  game.phase = 'ask';
+}
+
+/** The player whose turn it is names the opponent's card. Right wins, wrong loses. */
+export function guess(game, playerId, key) {
+  assertPlayer(game, playerId);
+  if (game.phase === 'over') throw new GameError('game_over', 'The game is over.');
+  if (game.turn !== playerId || game.phase !== 'ask') throw new GameError('not_your_turn', 'You can only guess on your turn.');
+  assertKey(game, key);
+  const opponent = opponentOf(game, playerId);
+  const correct = game.secrets[opponent] === key;
+  game.winner = correct ? playerId : opponent;
+  game.phase = 'over';
+  game.question = null;
+  addLog(game, { kind: 'guess', by: playerId, key, correct });
+}
+
+/** Rules a card out (down = true) or back in on the player's own board. */
+export function flip(game, playerId, key, down) {
+  assertPlayer(game, playerId);
+  assertKey(game, key);
+  if (down) game.flipped[playerId].add(key);
+  else game.flipped[playerId].delete(key);
+}
+
+/** Returns true once both players asked for a rematch. */
+export function requestRematch(game, playerId) {
+  assertPlayer(game, playerId);
+  if (game.phase !== 'over') throw new GameError('game_not_over', 'Finish this game first.');
+  game.rematch.add(playerId);
+  return game.rematch.size === game.players.length;
+}
+
+/** What one player may see. The opponent's secret stays hidden until the end. */
+export function gameViewFor(game, playerId) {
+  const opponent = opponentOf(game, playerId);
+  const who = (id) => (id === playerId ? 'you' : 'opponent');
+  return {
+    phase: game.phase,
+    turn: who(game.turn),
+    question: game.question && { text: game.question.text, by: who(game.question.by) },
+    secret: game.secrets[playerId],
+    opponentSecret: game.phase === 'over' ? game.secrets[opponent] : null,
+    flipped: [...game.flipped[playerId]],
+    opponentRemaining: game.keys.length - game.flipped[opponent].size,
+    log: game.log.map((entry) => ({ ...entry, by: who(entry.by) })),
+    winner: game.winner && who(game.winner),
+    rematch: { you: game.rematch.has(playerId), opponent: game.rematch.has(opponent) },
+  };
+}

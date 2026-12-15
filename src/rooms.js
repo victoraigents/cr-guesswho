@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { pickBoard, isValidBoardSize, DEFAULT_BOARD_SIZE } from './cards.js';
+import { createGame, gameViewFor } from './game.js';
 
 // No I or O, to avoid confusion with 1 and 0.
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -58,6 +59,7 @@ export class RoomManager {
       boardSize,
       players: [],
       board: null,
+      game: null,
       createdAt: this.now(),
       lastActivity: this.now(),
     };
@@ -90,9 +92,10 @@ export class RoomManager {
     return player;
   }
 
-  /** Deals a new random board, the same for both players. */
+  /** Deals a new random board, the same for both players, and starts a game on it. */
   deal(room) {
     room.board = pickBoard(room.boardSize, this.rng);
+    room.game = createGame({ board: room.board, playerIds: room.players.map((p) => p.id), rng: this.rng });
     this.touch(room);
   }
 
@@ -115,6 +118,7 @@ export class RoomManager {
       you: you && { id: you.id, name: you.name },
       opponent: opponent ? { name: opponent.name, connected: opponent.connected } : null,
       board: room.board,
+      game: room.game && you ? gameViewFor(room.game, you.id) : null,
     };
   }
 }
