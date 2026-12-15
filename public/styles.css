@@ -35,3 +35,13 @@ html, body {
   color: var(--accent);
   letter-spacing: 0.02em;
 }
+
+.legal {
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: var(--muted);
+  text-align: center;
+}
+
+.legal a { color: inherit; }
