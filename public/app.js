@@ -7,6 +7,15 @@ const toastEl = document.getElementById('toast');
 const bannerEl = document.getElementById('banner');
 const params = new URLSearchParams(location.search);
 
+function loadOptions() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('cs:options'));
+    return saved && typeof saved === 'object' ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
 // The seat in the current room ({ code, playerId, token }), kept across reloads.
 const SESSION_KEY = 'cs:session';
 function loadSession() {
@@ -27,6 +36,7 @@ function clearSession() {
 const state = {
   name: localStorage.getItem('cs:name') || '',
   boardSize: Number(localStorage.getItem('cs:size')) || 24,
+  options: loadOptions(),
   inviteCode: (params.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4),
   room: null,
   error: '',
@@ -144,7 +154,7 @@ function setUrl(code) {
 
 async function createRoom() {
   if (!readName()) return;
-  const res = await request('room:create', { name: state.name, boardSize: state.boardSize });
+  const res = await request('room:create', { name: state.name, boardSize: state.boardSize, options: state.options });
   if (res.ok) {
     saveSession(res);
     setUrl(res.code);
@@ -200,6 +210,13 @@ root.addEventListener('submit', (event) => {
   if (event.target.dataset.form !== 'join') return;
   event.preventDefault();
   joinRoom(event.target.code.value);
+});
+
+root.addEventListener('change', (event) => {
+  const key = event.target.dataset?.option;
+  if (!key) return;
+  state.options = { ...state.options, [key]: event.target.checked };
+  localStorage.setItem('cs:options', JSON.stringify(state.options));
 });
 
 root.addEventListener('input', (event) => {

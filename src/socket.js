@@ -1,5 +1,5 @@
 import { RoomError } from './rooms.js';
-import { GameError, ask, answer, guess, flip, requestRematch } from './game.js';
+import { GameError, ask, answer, choose, guess, flip, requestRematch } from './game.js';
 
 /** Each socket may send RATE_BURST events at once, refilled at RATE_PER_SECOND. */
 export const RATE_BURST = 30;
@@ -98,9 +98,9 @@ export function attachSocketHandlers(io, rooms, { now = Date.now } = {}) {
       unseat(socket, { leave: false });
     };
 
-    socket.on('room:create', handle(({ name, boardSize }) => {
+    socket.on('room:create', handle(({ name, boardSize, options }) => {
       notSeated();
-      const { room, player } = rooms.create({ name, boardSize });
+      const { room, player } = rooms.create({ name, boardSize, options });
       seat(socket, room, player);
       broadcast(room);
       return session(room, player);
@@ -136,6 +136,7 @@ export function attachSocketHandlers(io, rooms, { now = Date.now } = {}) {
       return {};
     });
 
+    socket.on('game:choose', gameAction((room, id, { key }) => choose(room.game, id, key)));
     socket.on('game:ask', gameAction((room, id, { text }) => ask(room.game, id, text)));
     socket.on('game:answer', gameAction((room, id, { yes }) => answer(room.game, id, yes)));
     socket.on('game:guess', gameAction((room, id, { key }) => guess(room.game, id, key)));

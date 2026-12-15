@@ -11,7 +11,14 @@ export class GameError extends Error {
   }
 }
 
-export function createGame({ board, playerIds, rng = Math.random }) {
+/** Room options that change the rules. Anything not a boolean true is off. */
+export function cleanOptions(options) {
+  const o = options && typeof options === 'object' ? options : {};
+  return { chooseSecret: o.chooseSecret === true };
+}
+
+export function createGame({ board, playerIds, rng = Math.random, options = {} }) {
+  const rules = cleanOptions(options);
   if (!Array.isArray(board) || board.length < 2) throw new GameError('invalid_board', 'Board too small.');
   if (!Array.isArray(playerIds) || playerIds.length !== 2 || playerIds[0] === playerIds[1]) {
     throw new GameError('invalid_players', 'A game needs two players.');
@@ -25,9 +32,11 @@ export function createGame({ board, playerIds, rng = Math.random }) {
   return {
     keys,
     players: [a, b],
-    secrets: { [a]: keys[first], [b]: keys[second] },
+    options: rules,
+    // With chooseSecret, each player picks their own card during the 'choose' phase.
+    secrets: rules.chooseSecret ? { [a]: null, [b]: null } : { [a]: keys[first], [b]: keys[second] },
     turn: playerIds[Math.floor(rng() * 2)],
-    phase: 'ask', // 'ask' -> 'answer' -> 'ask' ... -> 'over'
+    phase: rules.chooseSecret ? 'choose' : 'ask', // ['choose' ->] 'ask' -> 'answer' -> 'ask' ... -> 'over'
     question: null,
     flipped: { [a]: new Set(), [b]: new Set() },
     log: [],
@@ -66,9 +75,24 @@ export function cleanQuestion(text) {
   return cleaned;
 }
 
+function assertNotChoosing(game) {
+  if (game.phase === 'choose') throw new GameError('choosing', 'Wait until both players have chosen their card.');
+}
+
+/** With the chooseSecret option: a player picks their secret card from the board. */
+export function choose(game, playerId, key) {
+  assertPlayer(game, playerId);
+  if (game.phase !== 'choose') throw new GameError('not_choosing', 'Secret cards are already set.');
+  if (game.secrets[playerId] !== null) throw new GameError('already_chosen', 'You already chose your card.');
+  assertKey(game, key);
+  game.secrets[playerId] = key;
+  if (game.players.every((id) => game.secrets[id] !== null)) game.phase = 'ask';
+}
+
 /** The player whose turn it is asks a yes/no question. */
 export function ask(game, playerId, text) {
   assertPlayer(game, playerId);
+  assertNotChoosing(game);
   if (game.phase === 'over') throw new GameError('game_over', 'The game is over.');
   if (game.turn !== playerId) throw new GameError('not_your_turn', 'Wait for your turn.');
   if (game.phase !== 'ask') throw new GameError('waiting_answer', 'Wait for the answer to your question.');
@@ -81,6 +105,7 @@ export function ask(game, playerId, text) {
 /** The other player answers the pending question; then it is their turn. */
 export function answer(game, playerId, yes) {
   assertPlayer(game, playerId);
+  assertNotChoosing(game);
   if (game.phase !== 'answer') throw new GameError('no_question', 'There is no question to answer.');
   if (game.question.by === playerId) throw new GameError('not_your_turn', 'Your opponent must answer.');
   if (typeof yes !== 'boolean') throw new GameError('invalid_answer', 'Answer yes or no.');
@@ -93,6 +118,7 @@ export function answer(game, playerId, yes) {
 /** The player whose turn it is names the opponent's card. Right wins, wrong loses. */
 export function guess(game, playerId, key) {
   assertPlayer(game, playerId);
+  assertNotChoosing(game);
   if (game.phase === 'over') throw new GameError('game_over', 'The game is over.');
   if (game.turn !== playerId || game.phase !== 'ask') throw new GameError('not_your_turn', 'You can only guess on your turn.');
   assertKey(game, key);
@@ -129,6 +155,7 @@ export function gameViewFor(game, playerId) {
     turn: who(game.turn),
     question: game.question && { text: game.question.text, by: who(game.question.by) },
     secret: game.secrets[playerId],
+    opponentReady: game.secrets[opponent] !== null,
     opponentSecret: game.phase === 'over' ? game.secrets[opponent] : null,
     flipped: [...game.flipped[playerId]],
     opponentRemaining: game.keys.length - game.flipped[opponent].size,
