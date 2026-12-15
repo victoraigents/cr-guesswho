@@ -1,0 +1,19 @@
+{
+  "name": "cr-guesswho",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Card Sleuth: a 2-player mobile deduction game with Clash Royale cards",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "socket.io": "^4.8.4"
+  }
+}
