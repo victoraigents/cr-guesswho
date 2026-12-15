@@ -14,7 +14,7 @@ export class GameError extends Error {
 /** Room options that change the rules. Anything not a boolean true is off. */
 export function cleanOptions(options) {
   const o = options && typeof options === 'object' ? options : {};
-  return { chooseSecret: o.chooseSecret === true };
+  return { chooseSecret: o.chooseSecret === true, faceToFace: o.faceToFace === true };
 }
 
 export function createGame({ board, playerIds, rng = Math.random, options = {} }) {
@@ -36,7 +36,9 @@ export function createGame({ board, playerIds, rng = Math.random, options = {} }
     // With chooseSecret, each player picks their own card during the 'choose' phase.
     secrets: rules.chooseSecret ? { [a]: null, [b]: null } : { [a]: keys[first], [b]: keys[second] },
     turn: playerIds[Math.floor(rng() * 2)],
-    phase: rules.chooseSecret ? 'choose' : 'ask', // ['choose' ->] 'ask' -> 'answer' -> 'ask' ... -> 'over'
+    // Normal:       ['choose' ->] 'ask' -> 'answer' -> 'ask' ... -> 'over'
+    // Face to face: ['choose' ->] 'play' -> 'over' (questions are spoken, no turns)
+    phase: rules.chooseSecret ? 'choose' : playPhase(rules),
     question: null,
     flipped: { [a]: new Set(), [b]: new Set() },
     log: [],
@@ -75,6 +77,16 @@ export function cleanQuestion(text) {
   return cleaned;
 }
 
+function playPhase(rules) {
+  return rules.faceToFace ? 'play' : 'ask';
+}
+
+function assertNotFaceToFace(game) {
+  if (game.options.faceToFace) {
+    throw new GameError('face_to_face', 'In face-to-face mode, ask your questions out loud.');
+  }
+}
+
 function assertNotChoosing(game) {
   if (game.phase === 'choose') throw new GameError('choosing', 'Wait until both players have chosen their card.');
 }
@@ -86,13 +98,14 @@ export function choose(game, playerId, key) {
   if (game.secrets[playerId] !== null) throw new GameError('already_chosen', 'You already chose your card.');
   assertKey(game, key);
   game.secrets[playerId] = key;
-  if (game.players.every((id) => game.secrets[id] !== null)) game.phase = 'ask';
+  if (game.players.every((id) => game.secrets[id] !== null)) game.phase = playPhase(game.options);
 }
 
 /** The player whose turn it is asks a yes/no question. */
 export function ask(game, playerId, text) {
   assertPlayer(game, playerId);
   assertNotChoosing(game);
+  assertNotFaceToFace(game);
   if (game.phase === 'over') throw new GameError('game_over', 'The game is over.');
   if (game.turn !== playerId) throw new GameError('not_your_turn', 'Wait for your turn.');
   if (game.phase !== 'ask') throw new GameError('waiting_answer', 'Wait for the answer to your question.');
@@ -106,6 +119,7 @@ export function ask(game, playerId, text) {
 export function answer(game, playerId, yes) {
   assertPlayer(game, playerId);
   assertNotChoosing(game);
+  assertNotFaceToFace(game);
   if (game.phase !== 'answer') throw new GameError('no_question', 'There is no question to answer.');
   if (game.question.by === playerId) throw new GameError('not_your_turn', 'Your opponent must answer.');
   if (typeof yes !== 'boolean') throw new GameError('invalid_answer', 'Answer yes or no.');
@@ -120,7 +134,9 @@ export function guess(game, playerId, key) {
   assertPlayer(game, playerId);
   assertNotChoosing(game);
   if (game.phase === 'over') throw new GameError('game_over', 'The game is over.');
-  if (game.turn !== playerId || game.phase !== 'ask') throw new GameError('not_your_turn', 'You can only guess on your turn.');
+  // Face to face there are no turns: either player may guess at any time.
+  const canGuess = game.phase === 'play' || (game.phase === 'ask' && game.turn === playerId);
+  if (!canGuess) throw new GameError('not_your_turn', 'You can only guess on your turn.');
   assertKey(game, key);
   const opponent = opponentOf(game, playerId);
   const correct = game.secrets[opponent] === key;
