@@ -7,6 +7,8 @@ import { attachSocketHandlers } from './socket.js';
 
 const publicDir = fileURLToPath(new URL('../public', import.meta.url));
 
+export const SWEEP_INTERVAL_MS = 60 * 1000;
+
 export function createServer({ rng = Math.random, now = Date.now } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -14,14 +16,18 @@ export function createServer({ rng = Math.random, now = Date.now } = {}) {
   app.use(express.static(publicDir, { maxAge: '1h' }));
 
   const httpServer = createHttpServer(app);
-  const io = new Server(httpServer, { serveClient: true });
+  // Every message is small; refuse anything bigger.
+  const io = new Server(httpServer, { serveClient: true, maxHttpBufferSize: 16 * 1024 });
   const rooms = new RoomManager({ rng, now });
-  attachSocketHandlers(io, rooms);
+  const sweep = attachSocketHandlers(io, rooms, { now });
+  const sweepTimer = setInterval(sweep, SWEEP_INTERVAL_MS);
+  sweepTimer.unref();
 
   return {
     app,
     io,
     rooms,
+    sweep,
     httpServer,
     listen(port = 0) {
       return new Promise((resolve) => {
@@ -29,6 +35,7 @@ export function createServer({ rng = Math.random, now = Date.now } = {}) {
       });
     },
     close() {
+      clearInterval(sweepTimer);
       return new Promise((resolve) => io.close(() => resolve()));
     },
   };

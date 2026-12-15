@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { pickBoard, isValidBoardSize, DEFAULT_BOARD_SIZE } from './cards.js';
 import { createGame, gameViewFor } from './game.js';
 
@@ -7,6 +7,10 @@ export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const CODE_LENGTH = 4;
 export const MAX_PLAYERS = 2;
 export const MAX_NAME_LENGTH = 20;
+/** Rooms with no activity for this long are removed. */
+export const ROOM_TTL_MS = 30 * 60 * 1000;
+/** Rooms where nobody has been connected for this long are removed sooner. */
+export const EMPTY_ROOM_TTL_MS = 5 * 60 * 1000;
 
 export class RoomError extends Error {
   constructor(code, message) {
@@ -62,6 +66,7 @@ export class RoomManager {
       game: null,
       createdAt: this.now(),
       lastActivity: this.now(),
+      emptySince: this.now(),
     };
     this.rooms.set(room.code, room);
     const player = this.addPlayer(room, playerName);
@@ -86,7 +91,15 @@ export class RoomManager {
   }
 
   addPlayer(room, name) {
-    const player = { id: randomUUID(), name, socketId: null, connected: false };
+    const player = {
+      id: randomUUID(),
+      // Private: proves the seat is yours when you reconnect.
+      token: randomBytes(24).toString('base64url'),
+      name,
+      socketId: null,
+      connected: false,
+      left: false,
+    };
     room.players.push(player);
     this.touch(room);
     return player;
@@ -107,6 +120,66 @@ export class RoomManager {
     this.rooms.delete(code);
   }
 
+  /** Finds the seat for a reconnecting player, checking their private token. */
+  authenticate({ code, playerId, token }) {
+    const invalid = () => new RoomError('invalid_session', 'This game is no longer available.');
+    const normalized = normalizeCode(code);
+    if (!isValidCode(normalized) || typeof playerId !== 'string' || typeof token !== 'string') throw invalid();
+    const room = this.rooms.get(normalized);
+    const player = room?.players.find((p) => p.id === playerId);
+    if (!player || !player.token) throw invalid();
+    const expected = Buffer.from(player.token);
+    const given = Buffer.from(token);
+    if (expected.length !== given.length || !timingSafeEqual(expected, given)) throw invalid();
+    return { room, player };
+  }
+
+  connect(room, player, socketId) {
+    player.socketId = socketId;
+    player.connected = true;
+    room.emptySince = null;
+    this.touch(room);
+  }
+
+  /** A socket went away. The seat is kept so the player can come back. */
+  disconnect(room, player, socketId) {
+    if (player.socketId !== socketId) return;
+    player.socketId = null;
+    player.connected = false;
+    if (room.players.every((p) => !p.connected)) room.emptySince = this.now();
+  }
+
+  /** The player leaves for good. Returns true if the room was removed. */
+  leave(room, player) {
+    if (!room.board) {
+      room.players = room.players.filter((p) => p !== player);
+    } else {
+      Object.assign(player, { left: true, token: null, socketId: null, connected: false });
+    }
+    if (room.players.every((p) => p.left)) {
+      this.remove(room.code);
+      return true;
+    }
+    if (room.players.every((p) => !p.connected)) room.emptySince = this.now();
+    this.touch(room);
+    return false;
+  }
+
+  /** Removes expired rooms and returns their codes. */
+  sweep() {
+    const now = this.now();
+    const removed = [];
+    for (const room of this.rooms.values()) {
+      const idle = now - room.lastActivity > ROOM_TTL_MS;
+      const empty = room.emptySince !== null && now - room.emptySince > EMPTY_ROOM_TTL_MS;
+      if (idle || empty) {
+        this.remove(room.code);
+        removed.push(room.code);
+      }
+    }
+    return removed;
+  }
+
   /** The room as one player sees it. */
   viewFor(room, playerId) {
     const you = room.players.find((p) => p.id === playerId);
@@ -116,7 +189,7 @@ export class RoomManager {
       boardSize: room.boardSize,
       status: room.board ? 'playing' : 'waiting',
       you: you && { id: you.id, name: you.name },
-      opponent: opponent ? { name: opponent.name, connected: opponent.connected } : null,
+      opponent: opponent ? { name: opponent.name, connected: opponent.connected, left: opponent.left } : null,
       board: room.board,
       game: room.game && you ? gameViewFor(room.game, you.id) : null,
     };

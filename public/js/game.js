@@ -90,6 +90,7 @@ export function createGameScreen(root, { send, leave, toast }) {
   function actionKind() {
     const g = game();
     if (g.phase === 'over') return 'over';
+    if (room.opponent?.left) return 'opp-left';
     if (g.phase === 'answer') return g.question.by === 'you' ? 'waiting-answer' : 'must-answer';
     if (g.turn === 'you') return ui.guessMode ? 'guess' : 'ask';
     return 'opp-turn';
@@ -125,9 +126,10 @@ export function createGameScreen(root, { send, leave, toast }) {
     els.turn.textContent = turnText;
     const mine = (g.phase === 'ask' && g.turn === 'you') || (g.phase === 'answer' && g.question.by === 'opponent');
     els.turn.classList.toggle('mine', mine && g.phase !== 'over');
+    const presence = room.opponent?.left ? 'gone' : (room.opponent?.connected ? 'online' : 'offline');
     els.opp.innerHTML = String(html`
-      <i class="dot ${room.opponent?.connected ? 'on' : 'off'}" title="${room.opponent?.connected ? 'online' : 'offline'}"></i>
-      <span class="opp-name">${oppName()}</span>
+      <i class="dot ${presence === 'online' ? 'on' : 'off'}" title="${presence}"></i>
+      <span class="opp-name">${oppName()}</span>${presence === 'online' ? '' : html`<small class="presence">(${presence})</small>`}
       <b>${g.opponentRemaining}</b><small> left</small>`);
   }
 
@@ -188,6 +190,10 @@ export function createGameScreen(root, { send, leave, toast }) {
       case 'opp-turn':
         return html`<p class="state waiting-dots">${oppName()} is thinking<span>.</span><span>.</span><span>.</span></p>
           <p class="hint-line">Tip: tap cards to rule them out, long-press to see details.</p>`;
+      case 'opp-left':
+        return html`
+          <p class="state"><b>${oppName()} left the room.</b></p>
+          <button type="button" class="btn primary block" data-action="leave">Back to the menu</button>`;
       case 'over':
         return html`
           <p class="state"><b>${g.winner === 'you' ? 'You won! 🎉' : 'You lost.'}</b></p>
@@ -286,7 +292,8 @@ export function createGameScreen(root, { send, leave, toast }) {
         : (last.correct ? `${oppName()} found your ${mine.name}.` : `${oppName()} guessed ${cards.get(last.key)?.name} and was wrong!`))
       : '';
     let rematch;
-    if (g.rematch.you) rematch = html`<button type="button" class="btn primary block" disabled>Waiting for ${oppName()}…</button>`;
+    if (room.opponent?.left) rematch = html`<p>${oppName()} left the room.</p>`;
+    else if (g.rematch.you) rematch = html`<button type="button" class="btn primary block" disabled>Waiting for ${oppName()}…</button>`;
     else rematch = html`<button type="button" class="btn primary block" data-action="rematch">${g.rematch.opponent ? `${oppName()} wants a rematch! Play again` : 'Play again'}</button>`;
     return html`
       <div class="result ${g.winner === 'you' ? 'win' : 'lose'}">
