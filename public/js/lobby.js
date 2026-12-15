@@ -2,7 +2,29 @@ import { html } from './dom.js';
 
 export const BOARD_SIZES = [12, 16, 20, 24, 30];
 
-export function homeView({ name, boardSize, inviteCode, error, busy }) {
+/** Room options, shown as switches when creating a room. */
+export const ROOM_OPTIONS = [
+  { key: 'chooseSecret', label: 'Choose your own card', hint: 'Each player picks their secret card instead of getting a random one.' },
+];
+
+function optionSwitches(options) {
+  return html`
+    <div class="options" role="group" aria-label="Room options">
+      ${ROOM_OPTIONS.map((o) => html`
+        <label class="switch">
+          <input type="checkbox" data-option="${o.key}" ${options[o.key] ? 'checked' : ''}>
+          <span class="track" aria-hidden="true"></span>
+          <span class="text"><b>${o.label}</b><small>${o.hint}</small></span>
+        </label>`)}
+    </div>`;
+}
+
+export function optionBadges(options = {}) {
+  const on = ROOM_OPTIONS.filter((o) => options[o.key]);
+  return on.length ? html`<div class="badges">${on.map((o) => html`<span class="badge">${o.label}</span>`)}</div>` : '';
+}
+
+export function homeView({ name, boardSize, options, inviteCode, error, busy }) {
   const createPanel = html`
     <section class="panel">
       <h2>New room</h2>
@@ -12,6 +34,7 @@ export function homeView({ name, boardSize, inviteCode, error, busy }) {
           <button type="button" role="radio" aria-checked="${size === boardSize}"
             class="${size === boardSize ? 'on' : ''}" data-action="size" data-size="${size}">${size}</button>`)}
       </div>
+      ${optionSwitches(options)}
       <button type="button" class="btn primary block" data-action="create" ${busy ? 'disabled' : ''}>Create room</button>
     </section>`;
   const joinPanel = html`
@@ -62,6 +85,7 @@ export function waitingView({ room, canShare }) {
       </div>
       <div class="waiting-dots" aria-live="polite">Waiting for an opponent<span>.</span><span>.</span><span>.</span></div>
       <p class="hint">${room.boardSize} cards on the board</p>
+      ${optionBadges(room.options)}
       <button type="button" class="btn ghost" data-action="leave">Leave room</button>
     </section>`;
 }

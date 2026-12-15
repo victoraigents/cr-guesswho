@@ -91,6 +91,7 @@ export function createGameScreen(root, { send, leave, toast }) {
     const g = game();
     if (g.phase === 'over') return 'over';
     if (room.opponent?.left) return 'opp-left';
+    if (g.phase === 'choose') return g.secret ? 'wait-choice' : 'choose';
     if (g.phase === 'answer') return g.question.by === 'you' ? 'waiting-answer' : 'must-answer';
     if (g.turn === 'you') return ui.guessMode ? 'guess' : 'ask';
     return 'opp-turn';
@@ -114,6 +115,7 @@ export function createGameScreen(root, { send, leave, toast }) {
       el.setAttribute('aria-pressed', String(down));
     }
     els.board.classList.toggle('guessing', ui.guessMode);
+    els.board.classList.toggle('choosing', actionKind() === 'choose');
   }
 
   function renderTopbar() {
@@ -121,10 +123,12 @@ export function createGameScreen(root, { send, leave, toast }) {
     els.code.textContent = room.code;
     let turnText;
     if (g.phase === 'over') turnText = g.winner === 'you' ? 'You won!' : 'You lost';
+    else if (g.phase === 'choose') turnText = g.secret ? `${oppName()} is choosing` : 'Pick your card';
     else if (g.phase === 'answer') turnText = g.question.by === 'you' ? `${oppName()} answers` : 'Answer!';
     else turnText = g.turn === 'you' ? 'Your turn' : `${oppName()}'s turn`;
     els.turn.textContent = turnText;
-    const mine = (g.phase === 'ask' && g.turn === 'you') || (g.phase === 'answer' && g.question.by === 'opponent');
+    const mine = (g.phase === 'ask' && g.turn === 'you') || (g.phase === 'answer' && g.question.by === 'opponent')
+      || (g.phase === 'choose' && !g.secret);
     els.turn.classList.toggle('mine', mine && g.phase !== 'over');
     const presence = room.opponent?.left ? 'gone' : (room.opponent?.connected ? 'online' : 'offline');
     els.opp.innerHTML = String(html`
@@ -146,6 +150,9 @@ export function createGameScreen(root, { send, leave, toast }) {
   }
 
   function secretButton() {
+    if (!game().secret) {
+      return html`<div class="secret empty" aria-label="No secret card yet"><b>?</b><span>No card yet</span></div>`;
+    }
     const card = cards.get(game().secret);
     return html`
       <button type="button" class="secret ${ui.secretShown ? 'shown' : ''}" data-action="secret"
@@ -190,6 +197,14 @@ export function createGameScreen(root, { send, leave, toast }) {
       case 'opp-turn':
         return html`<p class="state waiting-dots">${oppName()} is thinking<span>.</span><span>.</span><span>.</span></p>
           <p class="hint-line">Tip: tap cards to rule them out, long-press to see details.</p>`;
+      case 'choose':
+        return html`
+          <p class="state"><b>Pick your secret card.</b> Tap a card on the board: ${oppName()} will try to find it.</p>
+          ${g.opponentReady ? html`<p class="hint-line">${oppName()} has already chosen.</p>` : ''}`;
+      case 'wait-choice':
+        return html`
+          <p class="state waiting-dots">Waiting for ${oppName()} to choose a card<span>.</span><span>.</span><span>.</span></p>
+          <p class="hint-line">Tap your card on the left to check it. You can already rule cards out.</p>`;
       case 'opp-left':
         return html`
           <p class="state"><b>${oppName()} left the room.</b></p>
@@ -206,7 +221,7 @@ export function createGameScreen(root, { send, leave, toast }) {
   function renderPanel() {
     const kind = actionKind();
     const g = game();
-    const sig = [kind, g.log.length, ui.secretShown, oppName(), g.secret, g.question?.text].join('|');
+    const sig = [kind, g.log.length, ui.secretShown, oppName(), g.secret, g.question?.text, g.opponentReady].join('|');
     if (sig === ui.panelSig) return;
     // Keep what the player is typing across re-renders.
     const input = els.panel.querySelector('input[name="q"]');
@@ -250,7 +265,12 @@ export function createGameScreen(root, { send, leave, toast }) {
           <p class="meta">${card.type} · ${card.rarity}</p>
         </div>
       </div>
-      ${ui.guessMode ? html`
+      ${actionKind() === 'choose' ? html`
+        <p class="hint-line">Make <b>${card.name}</b> your secret card? ${oppName()} will try to guess it.</p>
+        <div class="answer-row">
+          <button type="button" class="btn primary" data-action="choose-card" data-key="${key}">Choose it</button>
+          <button type="button" class="btn" data-action="close-sheet">Cancel</button>
+        </div>` : ui.guessMode ? html`
         <p class="warn">Is <b>${card.name}</b> ${oppName()}'s card? A wrong guess loses the game.</p>
         <div class="answer-row">
           <button type="button" class="btn bad" data-action="confirm-guess" data-key="${key}">Guess it</button>
@@ -314,7 +334,7 @@ export function createGameScreen(root, { send, leave, toast }) {
   function notify(prevRoom) {
     const prompt = (() => {
       const kind = actionKind();
-      return ['ask', 'must-answer', 'guess'].includes(kind) ? `${kind}:${game().log.length}` : '';
+      return ['ask', 'must-answer', 'guess', 'choose'].includes(kind) ? `${kind}:${game().log.length}` : '';
     })();
     if (prompt && prompt !== ui.lastPrompt && prevRoom) vibrate([25, 40, 25]);
     ui.lastPrompt = prompt;
@@ -351,6 +371,7 @@ export function createGameScreen(root, { send, leave, toast }) {
 
   function onCardTap(key) {
     if (game().phase === 'over') return openDetail(key);
+    if (actionKind() === 'choose') return openDetail(key);
     if (ui.guessMode) return openDetail(key);
     return flip(key, !isFlipped(key));
   }
@@ -416,6 +437,12 @@ export function createGameScreen(root, { send, leave, toast }) {
         ui.sheet = null;
         ui.guessMode = false;
         await act('game:guess', { key: target.dataset.key });
+        render();
+        break;
+      case 'choose-card':
+        ui.sheet = null;
+        ui.secretShown = true;
+        await act('game:choose', { key: target.dataset.key });
         render();
         break;
       case 'answer':

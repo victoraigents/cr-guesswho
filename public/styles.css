@@ -125,6 +125,39 @@ input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rules summary { cursor: pointer; font-weight: 700; min-height: 1.5rem; }
 .rules ol { margin: 0.6rem 0 0; padding-left: 1.2rem; color: var(--muted); line-height: 1.5; }
 
+/* Room options */
+.options { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 0.9rem; }
+.switch { display: flex; align-items: flex-start; gap: 0.7rem; min-height: var(--tap); cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch .track {
+  flex: none;
+  position: relative;
+  width: 46px;
+  height: 28px;
+  margin-top: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  transition: background 150ms;
+}
+.switch .track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 150ms;
+}
+.switch input:checked + .track { background: var(--accent); }
+.switch input:checked + .track::after { transform: translateX(18px); }
+.switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch .text { display: flex; flex-direction: column; gap: 2px; line-height: 1.3; }
+.switch small { color: var(--muted); font-size: 0.8rem; }
+.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
+.badge { padding: 0.25rem 0.6rem; border-radius: 999px; background: var(--bg-2); border: 1px solid var(--accent); font-size: 0.8rem; font-weight: 600; }
+
 /* Waiting room */
 .waiting { text-align: center; justify-content: center; flex: 1; }
 .label { margin: 1rem 0 0; color: var(--muted); text-transform: uppercase; letter-spacing: 0.15em; font-size: 0.8rem; }
@@ -261,7 +294,8 @@ body.in-game .app { height: 100dvh; min-height: 0; }
     linear-gradient(to top right, transparent calc(50% - 2px), rgba(229, 72, 77, 0.85) calc(50% - 2px), rgba(229, 72, 77, 0.85) calc(50% + 2px), transparent calc(50% + 2px)),
     linear-gradient(to top left, transparent calc(50% - 2px), rgba(229, 72, 77, 0.85) calc(50% - 2px), rgba(229, 72, 77, 0.85) calc(50% + 2px), transparent calc(50% + 2px));
 }
-.board.guessing .card:not(.down) { box-shadow: 0 0 0 2px var(--bad); animation: wiggle 1.2s ease-in-out infinite; }
+.board.choosing .card { outline: 2px solid var(--accent); outline-offset: -2px; }
+.board.guessing .card:not(.down) { outline: 2px solid var(--bad); outline-offset: -2px; animation: wiggle 1.2s ease-in-out infinite; }
 @keyframes wiggle { 50% { transform: rotate(-1.2deg); } }
 
 /* Bottom panel */
@@ -289,6 +323,8 @@ body.in-game .app { height: 100dvh; min-height: 0; }
   font-size: 0.65rem;
   font-weight: 700;
 }
+.secret.empty { align-items: center; justify-content: space-between; aspect-ratio: auto; border-style: dashed; }
+.secret.empty b { display: grid; place-items: center; width: 100%; aspect-ratio: 5 / 6; font-size: 1.6rem; color: var(--accent); }
 .secret img { width: 100%; height: auto; aspect-ratio: 5 / 6; filter: blur(9px) brightness(0.6); transition: filter 150ms; }
 .secret.shown img { filter: none; }
 .secret span { padding: 2px 0 3px; background: var(--accent); color: var(--accent-ink); }

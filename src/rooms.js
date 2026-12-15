@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { pickBoard, isValidBoardSize, DEFAULT_BOARD_SIZE } from './cards.js';
-import { createGame, gameViewFor } from './game.js';
+import { createGame, gameViewFor, cleanOptions } from './game.js';
 
 // No I or O, to avoid confusion with 1 and 0.
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -53,7 +53,7 @@ export class RoomManager {
     throw new RoomError('server_busy', 'No room code available, try again later.');
   }
 
-  create({ name, boardSize = DEFAULT_BOARD_SIZE }) {
+  create({ name, boardSize = DEFAULT_BOARD_SIZE, options }) {
     const playerName = cleanName(name);
     if (!isValidBoardSize(boardSize)) {
       throw new RoomError('invalid_board_size', 'Unsupported board size.');
@@ -61,6 +61,7 @@ export class RoomManager {
     const room = {
       code: this.newCode(),
       boardSize,
+      options: cleanOptions(options),
       players: [],
       board: null,
       game: null,
@@ -108,7 +109,9 @@ export class RoomManager {
   /** Deals a new random board, the same for both players, and starts a game on it. */
   deal(room) {
     room.board = pickBoard(room.boardSize, this.rng);
-    room.game = createGame({ board: room.board, playerIds: room.players.map((p) => p.id), rng: this.rng });
+    room.game = createGame({
+      board: room.board, playerIds: room.players.map((p) => p.id), rng: this.rng, options: room.options,
+    });
     this.touch(room);
   }
 
@@ -187,6 +190,7 @@ export class RoomManager {
     return {
       code: room.code,
       boardSize: room.boardSize,
+      options: room.options,
       status: room.board ? 'playing' : 'waiting',
       you: you && { id: you.id, name: you.name },
       opponent: opponent ? { name: opponent.name, connected: opponent.connected, left: opponent.left } : null,
