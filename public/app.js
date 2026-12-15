@@ -1,10 +1,28 @@
-import { homeView, waitingView } from './js/lobby.js';
+import { homeView, waitingView, restoringView } from './js/lobby.js';
 import { createGameScreen } from './js/game.js';
 
 const socket = window.io();
 const root = document.getElementById('app');
 const toastEl = document.getElementById('toast');
+const bannerEl = document.getElementById('banner');
 const params = new URLSearchParams(location.search);
+
+// The seat in the current room ({ code, playerId, token }), kept across reloads.
+const SESSION_KEY = 'cs:session';
+function loadSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY));
+    return s && typeof s.code === 'string' && typeof s.playerId === 'string' && typeof s.token === 'string' ? s : null;
+  } catch {
+    return null;
+  }
+}
+function saveSession({ code, playerId, token }) {
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ code, playerId, token }));
+}
+function clearSession() {
+  localStorage.removeItem(SESSION_KEY);
+}
 
 const state = {
   name: localStorage.getItem('cs:name') || '',
@@ -13,7 +31,12 @@ const state = {
   room: null,
   error: '',
   busy: false,
+  restoring: false,
 };
+
+// An invite link to another room wins over an old session.
+if (state.inviteCode && loadSession()?.code !== state.inviteCode) clearSession();
+state.restoring = !!loadSession();
 
 // The game screen updates itself in place; the lobby screens are re-rendered.
 let gameScreen = null;
@@ -40,9 +63,10 @@ function render() {
     return;
   }
   closeGame();
-  const view = state.room
-    ? waitingView({ room: state.room, canShare: !!navigator.share })
-    : homeView(state);
+  let view;
+  if (state.room) view = waitingView({ room: state.room, canShare: !!navigator.share });
+  else if (state.restoring) view = restoringView();
+  else view = homeView(state);
   root.innerHTML = String(view);
 }
 
@@ -121,19 +145,24 @@ function setUrl(code) {
 async function createRoom() {
   if (!readName()) return;
   const res = await request('room:create', { name: state.name, boardSize: state.boardSize });
-  if (res.ok) setUrl(res.code);
+  if (res.ok) {
+    saveSession(res);
+    setUrl(res.code);
+  }
 }
 
 async function joinRoom(code) {
   if (!readName()) return;
   const res = await request('room:join', { code, name: state.name });
   if (res.ok) {
+    saveSession(res);
     state.inviteCode = '';
     setUrl(res.code);
   }
 }
 
 async function leaveRoom() {
+  clearSession();
   await send('room:leave');
   state.room = null;
   state.error = '';
@@ -185,13 +214,57 @@ socket.on('room:state', (room) => {
   render();
 });
 
-socket.on('disconnect', () => {
-  if (state.room) {
-    state.room = null;
-    state.error = 'Connection lost. The room was closed.';
-    setUrl('');
-    render();
+/** Back to the home screen, with a message. */
+function dropRoom(message) {
+  clearSession();
+  state.room = null;
+  state.restoring = false;
+  state.error = message;
+  setUrl('');
+  render();
+}
+
+function showBanner(text) {
+  bannerEl.textContent = text;
+  bannerEl.hidden = !text;
+}
+
+async function rejoin() {
+  const session = loadSession();
+  if (!session) {
+    if (state.restoring) { state.restoring = false; render(); }
+    return;
   }
+  const res = await send('room:rejoin', session);
+  if (res.ok) {
+    state.restoring = false;
+    setUrl(session.code);
+  } else if (res.error === 'invalid_session') {
+    dropRoom(state.room ? 'This game has ended or expired.' : '');
+  }
+}
+
+socket.on('connect', () => {
+  showBanner('');
+  rejoin();
+});
+
+socket.on('disconnect', () => {
+  if (state.room) showBanner('Connection lost. Reconnecting…');
+});
+
+socket.on('connect_error', () => {
+  if (state.room || state.restoring) showBanner('Cannot reach the server. Retrying…');
+});
+
+socket.on('room:closed', () => dropRoom('The room expired after a long pause.'));
+socket.on('room:replaced', () => dropRoom('This game is now open in another tab or window.'));
+
+// Phones pause background tabs: resync as soon as the page is visible again.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (!socket.connected) socket.connect();
+  else if (state.room) rejoin();
 });
 
 render();

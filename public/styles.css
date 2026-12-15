@@ -195,6 +195,7 @@ body.in-game .app { height: 100dvh; min-height: 0; }
 .opp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 24vw; font-weight: 600; }
 .opp b { color: var(--accent); }
 .opp small { color: var(--muted); font-weight: 400; }
+.opp .presence { color: #ff8a8d; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; align-self: center; }
 .dot.on { background: var(--ok); }
 .dot.off { background: var(--bad); }
@@ -422,6 +423,21 @@ body.in-game .app { height: 100dvh; min-height: 0; }
   .secret { width: 96px; align-self: center; }
   .chips { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
 }
+
+.banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  padding: calc(0.4rem + env(safe-area-inset-top)) 1rem 0.4rem;
+  background: var(--bad);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-align: center;
+}
+.banner[hidden] { display: none; }
 
 .toast {
   position: fixed;

@@ -65,3 +65,11 @@ export function waitingView({ room, canShare }) {
       <button type="button" class="btn ghost" data-action="leave">Leave room</button>
     </section>`;
 }
+
+export function restoringView() {
+  return html`
+    <section class="screen waiting">
+      <h1 class="logo">Card Sleuth</h1>
+      <div class="waiting-dots" aria-live="polite">Resuming your game<span>.</span><span>.</span><span>.</span></div>
+    </section>`;
+}
