@@ -14,7 +14,11 @@ export class GameError extends Error {
 /** Room options that change the rules. Anything not a boolean true is off. */
 export function cleanOptions(options) {
   const o = options && typeof options === 'object' ? options : {};
-  return { chooseSecret: o.chooseSecret === true, faceToFace: o.faceToFace === true };
+  return {
+    chooseSecret: o.chooseSecret === true,
+    faceToFace: o.faceToFace === true,
+    warnRuledOut: o.warnRuledOut === true,
+  };
 }
 
 export function createGame({ board, playerIds, rng = Math.random, options = {} }) {
@@ -166,7 +170,13 @@ export function requestRematch(game, playerId) {
 export function gameViewFor(game, playerId) {
   const opponent = opponentOf(game, playerId);
   const who = (id) => (id === playerId ? 'you' : 'opponent');
+  const mySecret = game.secrets[playerId];
   return {
+    // With warnRuledOut: true when the opponent has flipped down your secret card.
+    // Only the card's owner learns it; without the option it is always null.
+    yourCardRuledOut: game.options.warnRuledOut && mySecret !== null
+      ? game.flipped[opponent].has(mySecret)
+      : null,
     phase: game.phase,
     turn: who(game.turn),
     question: game.question && { text: game.question.text, by: who(game.question.by) },
