@@ -92,6 +92,7 @@ export function createGameScreen(root, { send, leave, toast }) {
     if (g.phase === 'over') return 'over';
     if (room.opponent?.left) return 'opp-left';
     if (g.phase === 'choose') return g.secret ? 'wait-choice' : 'choose';
+    if (g.phase === 'play') return ui.guessMode ? 'guess' : 'face';
     if (g.phase === 'answer') return g.question.by === 'you' ? 'waiting-answer' : 'must-answer';
     if (g.turn === 'you') return ui.guessMode ? 'guess' : 'ask';
     return 'opp-turn';
@@ -123,6 +124,7 @@ export function createGameScreen(root, { send, leave, toast }) {
     els.code.textContent = room.code;
     let turnText;
     if (g.phase === 'over') turnText = g.winner === 'you' ? 'You won!' : 'You lost';
+    else if (g.phase === 'play') turnText = 'Face to face';
     else if (g.phase === 'choose') turnText = g.secret ? `${oppName()} is choosing` : 'Pick your card';
     else if (g.phase === 'answer') turnText = g.question.by === 'you' ? `${oppName()} answers` : 'Answer!';
     else turnText = g.turn === 'you' ? 'Your turn' : `${oppName()}'s turn`;
@@ -205,6 +207,10 @@ export function createGameScreen(root, { send, leave, toast }) {
         return html`
           <p class="state waiting-dots">Waiting for ${oppName()} to choose a card<span>.</span><span>.</span><span>.</span></p>
           <p class="hint-line">Tap your card on the left to check it. You can already rule cards out.</p>`;
+      case 'face':
+        return html`
+          <p class="state"><b>Face to face.</b> Ask your questions out loud and rule cards out here. No turns: guess whenever you are sure.</p>
+          <button type="button" class="btn block guess-btn" data-action="guess-mode">Guess ${oppName()}'s card</button>`;
       case 'opp-left':
         return html`
           <p class="state"><b>${oppName()} left the room.</b></p>
@@ -504,7 +510,8 @@ export function createGameScreen(root, { send, leave, toast }) {
         Object.assign(ui, { guessMode: false, secretShown: false, sheet: null, resultDismissed: false, panelSig: '' });
         pendingFlips.clear();
       }
-      if (game().phase !== 'ask' || game().turn !== 'you') ui.guessMode = false;
+      const canGuess = game().phase === 'play' || (game().phase === 'ask' && game().turn === 'you');
+      if (!canGuess) ui.guessMode = false;
       render();
       notify(prev);
     },

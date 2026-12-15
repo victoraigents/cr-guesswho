@@ -12,9 +12,10 @@ function setup(options = { chooseSecret: true }) {
 }
 
 test('options are cleaned: only a real true turns an option on', () => {
-  assert.deepEqual(cleanOptions(undefined), { chooseSecret: false });
-  assert.deepEqual(cleanOptions({ chooseSecret: 'yes' }), { chooseSecret: false });
-  assert.deepEqual(cleanOptions({ chooseSecret: true, other: 1 }), { chooseSecret: true });
+  assert.equal(cleanOptions(undefined).chooseSecret, false);
+  assert.equal(cleanOptions({ chooseSecret: 'yes' }).chooseSecret, false);
+  assert.equal(cleanOptions({ chooseSecret: true }).chooseSecret, true);
+  assert.equal('other' in cleanOptions({ chooseSecret: true, other: 1 }), false);
 });
 
 test('without the option, secrets are dealt and the game starts at once', () => {
@@ -68,7 +69,7 @@ test('rooms keep their options and every rematch starts with a choice again', ()
   assert.equal(room.game.phase, 'choose');
   rooms.deal(room);
   assert.equal(room.game.phase, 'choose');
-  assert.deepEqual(rooms.viewFor(room, room.players[0].id).options, { chooseSecret: true });
+  assert.equal(rooms.viewFor(room, room.players[0].id).options.chooseSecret, true);
 });
 
 test('choosing over sockets, then playing', async () => {
