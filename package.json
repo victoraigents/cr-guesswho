@@ -10,10 +10,14 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "node --test"
+    "test": "node --test \"test/**/*.test.js\"",
+    "import-cards": "node scripts/import-cards.mjs"
   },
   "dependencies": {
     "express": "^5.3.0",
     "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6"
   }
 }
