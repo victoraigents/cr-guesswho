@@ -1,0 +1,35 @@
+# Card Sleuth
+
+A two-player deduction game played in the browser on two phones, using Clash Royale cards.
+
+1. Player 1 creates a room and picks a board size (12 to 30 cards).
+2. Player 2 joins with the 4-letter room code or the share link.
+3. The server deals a random board that both players share, and gives each player a hidden secret card from it. Each room and each rematch gets a new board.
+4. Players take turns asking yes/no questions ("Does it cost 4 elixir or more?") and tap cards to rule them out.
+5. Name your opponent's card to win. A wrong guess loses the game.
+
+The phone layout comes first: the whole board fits on one portrait screen.
+
+## Implementation plan
+
+The work is tracked as GitHub issues, done in this order:
+
+1. Project scaffold: server, client shell, tests, CI
+2. Card catalog: 120 cards with images, random board selection
+3. Rooms and lobby: create and join by code, choose the board size
+4. Game engine: secret cards, turns, questions and answers, guesses, rematch
+5. Mobile-first game UI
+6. Reconnection and robustness
+7. Deploy with Dokploy
+
+## Stack
+
+- Node.js 24, Express and Socket.IO. The server is authoritative and keeps rooms in memory.
+- A plain HTML, CSS and JavaScript client with no build step.
+- Tests with `node --test`.
+
+## Legal
+
+Card data and images come from [RoyaleAPI](https://github.com/RoyaleAPI/cr-api-assets).
+
+This content is not affiliated with, endorsed, sponsored, or specifically approved by Supercell and Supercell is not responsible for it. For more information see [Supercell's Fan Content Policy](https://supercell.com/en/fan-content-policy/). This is a free, non-commercial fan project.
