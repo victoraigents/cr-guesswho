@@ -35,9 +35,14 @@ test('face to face: either player can guess at any time', () => {
     assert.deepEqual([right.phase, right.winner], ['over', guesser]);
 
     const wrong = setup();
-    guess(wrong, guesser, wrong.keys.find((k) => k !== wrong.secrets[other]));
-    assert.equal(wrong.winner, other);
-    assert.throws(() => guess(wrong, other, wrong.secrets[guesser]), { code: 'game_over' });
+    const card = wrong.keys.find((k) => k !== wrong.secrets[other]);
+    guess(wrong, guesser, card);
+    assert.deepEqual([wrong.phase, wrong.winner], ['play', null]);
+    assert.deepEqual(gameViewFor(wrong, guesser).wrongGuesses, [card]);
+    assert.equal(gameViewFor(wrong, other).opponentRemaining, 11);
+    assert.throws(() => guess(wrong, guesser, card), { code: 'already_guessed' });
+    guess(wrong, other, wrong.secrets[guesser]);
+    assert.deepEqual([wrong.phase, wrong.winner], ['over', other]);
   }
 });
 
