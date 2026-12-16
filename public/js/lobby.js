@@ -67,7 +67,7 @@ export function homeView({ name, boardSize, options, inviteCode, error, busy }) 
           <li>Both players get the same random board, and the game gives each of you a secret card from it.</li>
           <li>On your turn, ask a yes/no question ("Is it a spell?", "4 elixir or more?").</li>
           <li>Tap cards to rule them out from the answers.</li>
-          <li>Name your opponent's card to win. A wrong guess loses!</li>
+          <li>Name your opponent's card to win. A wrong guess crosses that card out and uses your turn.</li>
         </ol>
       </details>
     </section>`;

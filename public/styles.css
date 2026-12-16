@@ -294,6 +294,30 @@ body.in-game .app { height: 100dvh; min-height: 0; }
     linear-gradient(to top right, transparent calc(50% - 2px), rgba(229, 72, 77, 0.85) calc(50% - 2px), rgba(229, 72, 77, 0.85) calc(50% + 2px), transparent calc(50% + 2px)),
     linear-gradient(to top left, transparent calc(50% - 2px), rgba(229, 72, 77, 0.85) calc(50% - 2px), rgba(229, 72, 77, 0.85) calc(50% + 2px), transparent calc(50% + 2px));
 }
+/* A wrong guess: a bold cross and a stamp, unlike a card ruled out by hand.
+   Only the image is dimmed, so the red mark keeps its colour. */
+.card.crossed { filter: none; border-color: var(--bad); }
+.card.crossed img { filter: grayscale(1) brightness(0.45); }
+.card.crossed::after {
+  background:
+    linear-gradient(to top right, transparent calc(50% - 5px), var(--bad) calc(50% - 5px), var(--bad) calc(50% + 5px), transparent calc(50% + 5px)),
+    linear-gradient(to top left, transparent calc(50% - 5px), var(--bad) calc(50% - 5px), var(--bad) calc(50% + 5px), transparent calc(50% + 5px));
+}
+.card.crossed::before {
+  content: "Wrong";
+  position: absolute;
+  z-index: 1;
+  top: 38%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--bad);
+  color: #fff;
+  font-size: var(--caption, 11px);
+  font-weight: 800;
+  text-transform: uppercase;
+}
 .board.choosing .card { outline: 2px solid var(--accent); outline-offset: -2px; }
 .board.guessing .card:not(.down) { outline: 2px solid var(--bad); outline-offset: -2px; animation: wiggle 1.2s ease-in-out infinite; }
 @keyframes wiggle { 50% { transform: rotate(-1.2deg); } }
