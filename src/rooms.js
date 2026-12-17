@@ -11,6 +11,8 @@ export const MAX_NAME_LENGTH = 20;
 export const ROOM_TTL_MS = 30 * 60 * 1000;
 /** Rooms where nobody has been connected for this long are removed sooner. */
 export const EMPTY_ROOM_TTL_MS = 5 * 60 * 1000;
+/** At most this many public rooms are listed on the home screen. */
+export const MAX_PUBLIC_ROOMS = 20;
 
 export class RoomError extends Error {
   constructor(code, message) {
@@ -62,6 +64,8 @@ export class RoomManager {
       code: this.newCode(),
       boardSize,
       options: cleanOptions(options),
+      // Listed on the home screen while it waits for a second player.
+      public: options?.public === true,
       players: [],
       board: null,
       game: null,
@@ -168,6 +172,20 @@ export class RoomManager {
     return false;
   }
 
+  /**
+   * The public rooms anyone can join: waiting for a second player, with
+   * their host connected. Newest first. Only what the list shows: no ids or
+   * tokens.
+   */
+  publicRooms() {
+    return [...this.rooms.values()]
+      .filter((room) => room.public && !room.board && room.players.length === 1
+        && room.players[0].connected && !room.players[0].left)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, MAX_PUBLIC_ROOMS)
+      .map((room) => ({ code: room.code, host: room.players[0].name, boardSize: room.boardSize, options: { ...room.options } }));
+  }
+
   /** Removes expired rooms and returns their codes. */
   sweep() {
     const now = this.now();
@@ -190,7 +208,7 @@ export class RoomManager {
     return {
       code: room.code,
       boardSize: room.boardSize,
-      options: room.options,
+      options: { ...room.options, public: room.public },
       status: room.board ? 'playing' : 'waiting',
       you: you && { id: you.id, name: you.name },
       opponent: opponent ? { name: opponent.name, connected: opponent.connected, left: opponent.left } : null,

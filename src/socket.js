@@ -24,11 +24,25 @@ function tokenBucket(now) {
   };
 }
 
+/** Sockets in this Socket.IO room get the public room list when it changes. */
+export const LOBBY = 'lobby';
+
 export function attachSocketHandlers(io, rooms, { now = Date.now } = {}) {
+  let lastLobby = '[]';
+  /** Sends the public room list to the home screens, if it changed. */
+  function publishLobby() {
+    const list = rooms.publicRooms();
+    const sig = JSON.stringify(list);
+    if (sig === lastLobby) return;
+    lastLobby = sig;
+    io.to(LOBBY).emit('lobby:rooms', list);
+  }
+
   function broadcast(room) {
     for (const player of room.players) {
       if (player.socketId) io.to(player.socketId).emit('room:state', rooms.viewFor(room, player.id));
     }
+    if (room.public) publishLobby();
   }
 
   function currentSeat(socket) {
@@ -65,6 +79,7 @@ export function attachSocketHandlers(io, rooms, { now = Date.now } = {}) {
     const { room, player } = current;
     if (leave) {
       if (!rooms.leave(room, player)) broadcast(room);
+      else if (room.public) publishLobby();
     } else {
       rooms.disconnect(room, player, socket.id);
       broadcast(room);
@@ -146,6 +161,17 @@ export function attachSocketHandlers(io, rooms, { now = Date.now } = {}) {
       if (requestRematch(room.game, id)) rooms.deal(room);
     }));
 
+    // The home screen: the public rooms now, then every change.
+    socket.on('lobby:watch', handle(() => {
+      socket.join(LOBBY);
+      return { rooms: rooms.publicRooms() };
+    }));
+
+    socket.on('lobby:unwatch', handle(() => {
+      socket.leave(LOBBY);
+      return {};
+    }));
+
     socket.on('room:leave', handle(() => {
       unseat(socket, { leave: true });
       return {};
@@ -157,5 +183,6 @@ export function attachSocketHandlers(io, rooms, { now = Date.now } = {}) {
   /** Removes expired rooms and tells anyone still connected. */
   return function sweep() {
     for (const code of rooms.sweep()) io.to(code).emit('room:closed');
+    publishLobby();
   };
 }
