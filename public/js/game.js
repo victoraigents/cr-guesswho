@@ -1,7 +1,7 @@
 import { html, vibrate } from './dom.js';
 import { fitBoard, captionFont, GAP } from './fit.js';
 import { newMilestones, reachMilestones } from './hype.js';
-import { hypeSwitch } from './lobby.js';
+import { hypeSwitch, soundSwitch } from './lobby.js';
 
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE = 10;
@@ -55,6 +55,7 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
         <span class="room-tag" data-ref="code"></span>
         <span class="turn-pill" data-ref="turn" aria-live="polite"></span>
         <span class="opp" data-ref="opp"></span>
+        <button type="button" class="icon-btn sound-btn" data-action="sound" data-ref="sound" hidden></button>
         <button type="button" class="icon-btn" data-action="log" aria-label="Game log and menu">Log</button>
       </header>
       <div class="board-wrap" data-ref="wrap">
@@ -67,7 +68,7 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
   const ref = (name) => root.querySelector(`[data-ref="${name}"]`);
   const els = {
     code: ref('code'), turn: ref('turn'), opp: ref('opp'), wrap: ref('wrap'), board: ref('board'),
-    panel: ref('panel'), backdrop: ref('backdrop'), sheet: ref('sheet'),
+    panel: ref('panel'), backdrop: ref('backdrop'), sheet: ref('sheet'), sound: ref('sound'),
   };
 
   // ---- Board layout ----
@@ -147,7 +148,19 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
       <i class="dot ${presence === 'online' ? 'on' : 'off'}" title="${presence}"></i>
       <span class="opp-name">${oppName()}</span>${presence === 'online' ? '' : html`<small class="presence">(${presence})</small>`}
       <b>${g.opponentRemaining}</b><small> left</small>`);
+    renderSoundButton();
   }
+
+  /** The mute button, shown while hype mode is on. */
+  function renderSoundButton() {
+    els.sound.hidden = !hype.enabled;
+    els.sound.textContent = hype.soundEnabled ? '🔊' : '🔇';
+    els.sound.setAttribute('aria-label', hype.soundEnabled ? 'Mute hype sound' : 'Turn hype sound on');
+  }
+  const unsubscribe = hype.subscribe(() => {
+    renderSoundButton();
+    if (ui.sheet === 'log') renderSheet();
+  });
 
   /** The latest answered question or wrong guess, whichever came last. */
   function lastEvent() {
@@ -334,7 +347,7 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
     return html`
       <h2>Game log</h2>
       ${log.length ? html`<ol class="log">${log.map(logEntry)}</ol>` : html`<p class="hint">No questions yet.</p>`}
-      <div class="prefs">${hypeSwitch(hype.enabled)}</div>
+      <div class="prefs">${hypeSwitch(hype.enabled)}${hype.enabled ? soundSwitch(hype.soundEnabled) : ''}</div>
       <div class="answer-row">
         <button type="button" class="btn ghost" data-action="leave">Leave room</button>
         <button type="button" class="btn primary" data-action="close-sheet">Close</button>
@@ -388,6 +401,7 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
     }
     ui.lastWrongGuess = wrongGuess;
     notifyHype(prevRoom);
+    if (prevRoom) reactHype(prevRoom);
     const prompt = (() => {
       const kind = actionKind();
       return ['ask', 'must-answer', 'guess', 'choose'].includes(kind) ? `${kind}:${game().log.length}` : '';
@@ -414,6 +428,24 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
     if (prevRoom) events.forEach((event) => hype.play(event, oppName()));
   }
 
+  /** Small hype reactions: the opponent ruling cards out, questions and answers, your turn. */
+  function reactHype(prevRoom) {
+    const g = game();
+    const prev = prevRoom.game;
+    if (prevRoom.board.map((c) => c.key).join() !== ui.boardSig) return; // a new game: nothing to compare
+    const delta = g.opponentRemaining - prev.opponentRemaining;
+    if (delta && g.phase !== 'over') hype.react('opp-flip', { el: els.opp, delta });
+    for (const entry of g.log.slice(prev.log.length)) {
+      if (entry.kind === 'question') hype.react(entry.by === 'you' ? 'asked' : 'question');
+      if (entry.kind === 'answer') hype.react('answer', { yes: entry.yes });
+    }
+    const yourTurn = g.phase === 'ask' && g.turn === 'you';
+    if (yourTurn && !(prev.phase === 'ask' && prev.turn === 'you')) setTimeout(() => hype.react('your-turn'), 700);
+    if (prev.phase === 'choose' && !prev.secret && g.secret) {
+      hype.react('chosen', { el: els.panel.querySelector('.secret') });
+    }
+  }
+
   function render() {
     renderTopbar();
     renderBoard();
@@ -429,6 +461,7 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
     pendingFlips.set(key, entry);
     vibrate(8);
     render();
+    hype.react('flip', { el: els.board.querySelector(`[data-key="${CSS.escape(key)}"]`), down });
     send('game:flip', { key, down }).then(() => {
       const current = pendingFlips.get(key);
       if (current && (current.count -= 1) <= 0) pendingFlips.delete(key);
@@ -500,6 +533,7 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
       case 'guess-mode':
         ui.guessMode = true;
         render();
+        hype.react('guess-mode');
         break;
       case 'cancel-guess':
         ui.guessMode = false;
@@ -549,6 +583,9 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
         target.disabled = true;
         await act('game:rematch');
         break;
+      case 'sound':
+        hype.setSoundEnabled(!hype.soundEnabled);
+        break;
       case 'leave':
         leave();
         break;
@@ -579,6 +616,12 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
           milestones: newMilestones(),
         });
         hype.stop();
+        hype.startGame(() => room && {
+          opponentRemaining: game().opponentRemaining,
+          ownRemaining: room.board.length - game().flipped.length,
+          boardSize: room.board.length,
+          over: game().phase === 'over',
+        });
         pendingFlips.clear();
       }
       const canGuess = game().phase === 'play' || (game().phase === 'ask' && game().turn === 'you');
@@ -588,6 +631,7 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
     },
     destroy() {
       resizeObserver.disconnect();
+      unsubscribe();
       hype.stop();
       document.title = 'Card Sleuth';
     },

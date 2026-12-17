@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   OPPONENT_MILESTONES, OWN_MILESTONES, newMilestones, reachMilestones, hypeMessage, createHype,
+  BATTLE_CALLOUTS, dueCallout, tension, beatTempo, ambientDelay, SPELL_SHOUTS, EMOTES, AMBIENT_EMOJI, pick, messageSound,
 } from '../public/js/hype.js';
 
 /** Plays a game as a list of { opponentRemaining, ownRemaining } states and collects the events. */
@@ -98,4 +99,81 @@ test('the preference is off by default, remembered, and playing while off does n
   assert.equal(createHype({ root: {}, storage }).enabled, true);
   hype.setEnabled(false);
   assert.equal(createHype({ root: {}, storage }).enabled, false);
+});
+
+test('arena callouts come in order on the clock, once each, and a late check shows only the latest', () => {
+  assert.equal(BATTLE_CALLOUTS[0].title, 'BATTLE!');
+  assert.deepEqual(BATTLE_CALLOUTS.map((c) => c.at), [...BATTLE_CALLOUTS.map((c) => c.at)].sort((a, b) => a - b));
+  assert.equal(dueCallout(0, []), 0);
+  assert.equal(dueCallout(30, [0]), -1);
+  assert.equal(dueCallout(61, [0]), 1);
+  assert.equal(dueCallout(61, [0, 1]), -1);
+  assert.equal(dueCallout(130, [0]), 2);
+  assert.equal(dueCallout(10_000, [0, 1, 2, 3, 4]), -1);
+});
+
+test('tension grows from 0 at the deal to 1 when someone is down to one card', () => {
+  assert.equal(tension({ opponentRemaining: 24, ownRemaining: 24, boardSize: 24 }), 0);
+  assert.equal(tension({ opponentRemaining: 1, ownRemaining: 24, boardSize: 24 }), 1);
+  assert.equal(tension({ opponentRemaining: 20, ownRemaining: 1, boardSize: 24 }), 1);
+  const mid = tension({ opponentRemaining: 12, ownRemaining: 18, boardSize: 24 });
+  assert.ok(mid > 0.4 && mid < 0.6);
+  assert.equal(tension({ opponentRemaining: 0, ownRemaining: undefined, boardSize: 24 }), 0);
+  assert.equal(tension({}), 0);
+});
+
+test('the beat speeds up and the ambient effects come faster as the game gets tense', () => {
+  assert.equal(beatTempo(0), 110);
+  assert.equal(beatTempo(1), 180);
+  assert.equal(beatTempo(5), 180);
+  const half = () => 0.5;
+  assert.ok(ambientDelay(1, half) < ambientDelay(0, half));
+  // Something happens at least about once a second, even at the calmest.
+  assert.ok(ambientDelay(0, () => 0.999) <= 1000);
+});
+
+test('spell shouts, emotes and ambient emoji are non-empty and pick stays in range', () => {
+  for (const list of [SPELL_SHOUTS, EMOTES, AMBIENT_EMOJI]) {
+    assert.ok(list.length > 3);
+    assert.equal(pick(list, () => 0), list[0]);
+    assert.equal(pick(list, () => 0.9999), list.at(-1));
+  }
+});
+
+test('each big event has a sound', () => {
+  assert.equal(messageSound({ kind: 'win' }), 'fanfare');
+  assert.equal(messageSound({ kind: 'loss' }), 'sad');
+  assert.equal(messageSound({ kind: 'wrong-guess', by: 'you' }), 'no');
+  assert.equal(messageSound({ kind: 'milestone', side: 'opponent', count: 1 }), 'alarm');
+  assert.equal(messageSound({ kind: 'other' }), null);
+});
+
+test('reactions do nothing while hype is off, and the sound preference goes through', () => {
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const played = [];
+  let soundOn = true;
+  const sound = {
+    get enabled() { return soundOn; },
+    setEnabled(on) { soundOn = on; },
+    play: (name) => played.push(name),
+    startBeat() {}, setTempo() {}, stopBeat() {},
+  };
+  const calls = [];
+  const fx = new Proxy({}, { get: (_t, name) => (...args) => calls.push(name) });
+  const hype = createHype({ root: {}, storage, sound, fx });
+  hype.react('answer', { yes: true });
+  hype.react('flip', { down: true });
+  assert.deepEqual(calls, []);
+  assert.deepEqual(played, []);
+  let changes = 0;
+  const off = hype.subscribe(() => { changes += 1; });
+  hype.setSoundEnabled(false);
+  assert.equal(hype.soundEnabled, false);
+  assert.equal(changes, 1);
+  off();
+  hype.setSoundEnabled(true);
+  assert.equal(changes, 1);
+  hype.startGame(() => null);
+  hype.stop();
 });
