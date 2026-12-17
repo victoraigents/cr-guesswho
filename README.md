@@ -21,14 +21,16 @@ The player who creates a room can turn these on. They apply to both players and 
 
 ## Hype animations
 
-Each player can turn on **Hype animations**, on the home screen or in the in-game menu (Log). It only changes what that player sees, and the setting is kept on the device. When it is on, big full-screen animations with flashes, shake, confetti and emoji play when:
+Each player can turn on **Hype animations**, on the home screen or in the in-game menu (Log). It only changes what that player sees and hears, and the setting is kept on the device. When it is on, something happens on screen every second:
 
-- the opponent gets down to 10, 5, 3, 2 and then 1 card left;
-- your own board gets down to 5, 2 and then 1 card left;
-- someone makes a wrong guess;
-- the game is won or lost.
+- **All game long**: random explosions, rising elixir drops, crowns and emoji, emote bubbles, lightning, a glowing arena and sparks wherever you tap. These effects never block a tap.
+- **Arena callouts** on the clock: BATTLE!, then 2x ELIXIR! after 1 minute, OVERTIME!, 3x ELIXIR! and SUDDEN DEATH!
+- **Reactions**: an explosion and a spell shout (FIREBALL!, THE LOG!…) on every card you rule out, a hit on the opponent's counter when they rule cards out, YES / NO stamps on answers, banners for incoming questions, your turn and guess mode.
+- **Big full-screen animations** with flashes, shake, confetti and emoji when the opponent gets down to 10, 5, 3, 2 and then 1 card left; when your own board gets down to 5, 2 and then 1 card left; on a wrong guess; and at the end (a crown rain on victory, a fallen king tower on defeat). Each milestone plays once per game and resets on a rematch. A big animation lasts about 2 seconds, and a tap dismisses it.
 
-Each milestone plays once per game and resets on a rematch. An animation lasts about 2 seconds, and a tap dismisses it. With the system's reduced-motion setting, the text and colours stay but the shake and particles are dropped.
+**Hype sound** (on by default, with a switch under Hype animations and a 🔊 button in the game's top bar) adds explosions, airhorns, fanfares and a battle beat that speeds up as someone gets close to the end. Every sound is synthesized in the browser with the Web Audio API: there are no audio files. Browsers only start audio after a tap, so sound begins with your first tap on the page.
+
+With the system's reduced-motion setting, the text and colours stay but the shake and particles are dropped.
 
 ## Implementation plan
 

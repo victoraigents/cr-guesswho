@@ -28,7 +28,17 @@ export function hypeSwitch(on) {
     <label class="switch">
       <input type="checkbox" data-pref="hype" ${on ? 'checked' : ''}>
       <span class="track" aria-hidden="true"></span>
-      <span class="text"><b>Hype animations</b><small>Big, loud animations when the end gets close, on wrong guesses and at the end. Just for you.</small></span>
+      <span class="text"><b>Hype animations</b><small>Explosions, emotes and arena callouts all game long, and huge animations when the end gets close. Just for you.</small></span>
+    </label>`;
+}
+
+/** The hype sound switch, shown while hype mode is on. */
+export function soundSwitch(on) {
+  return html`
+    <label class="switch">
+      <input type="checkbox" data-pref="hype-sound" ${on ? 'checked' : ''}>
+      <span class="track" aria-hidden="true"></span>
+      <span class="text"><b>Hype sound</b><small>Explosions, airhorns and a battle beat that speeds up as the game gets close.</small></span>
     </label>`;
 }
 
@@ -37,7 +47,7 @@ export function optionBadges(options = {}) {
   return on.length ? html`<div class="badges">${on.map((o) => html`<span class="badge">${o.label}</span>`)}</div>` : '';
 }
 
-export function homeView({ name, boardSize, options, inviteCode, error, busy, hype = false }) {
+export function homeView({ name, boardSize, options, inviteCode, error, busy, hype = false, sound = false }) {
   const createPanel = html`
     <section class="panel">
       <h2>New room</h2>
@@ -75,6 +85,7 @@ export function homeView({ name, boardSize, options, inviteCode, error, busy, hy
       <section class="panel prefs">
         <h2>Display</h2>
         ${hypeSwitch(hype)}
+        ${hype ? soundSwitch(sound) : ''}
       </section>
       <details class="panel rules">
         <summary>How to play</summary>
