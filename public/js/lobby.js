@@ -22,14 +22,27 @@ function optionSwitches(options) {
     </div>`;
 }
 
-/** The hype mode switch: a display preference of this player, not a room option. */
-export function hypeSwitch(on) {
+export const EFFECT_LEVELS = [
+  { value: 'off', label: 'Off', hint: 'No animations.' },
+  { value: 'light', label: 'Light', hint: 'A few small effects: a ray when you complete a line of ruled-out cards, a puff on each card, small banners at the end.' },
+  { value: 'on', label: 'Hype', hint: 'Explosions, emotes and arena callouts all game long, and huge animations when the end gets close.' },
+];
+
+/** The animation level picker: a display preference of this player, not a room option. */
+export function effectsPicker(level) {
+  const current = EFFECT_LEVELS.find((l) => l.value === level) ?? EFFECT_LEVELS[0];
   return html`
-    <label class="switch">
-      <input type="checkbox" data-pref="hype" ${on ? 'checked' : ''}>
-      <span class="track" aria-hidden="true"></span>
-      <span class="text"><b>Hype animations</b><small>Explosions, emotes and arena callouts all game long, and huge animations when the end gets close. Just for you.</small></span>
-    </label>`;
+    <div class="effects" role="radiogroup" aria-label="Animations">
+      <b>Animations</b>
+      <div class="levels">
+        ${EFFECT_LEVELS.map((l) => html`
+          <label>
+            <input type="radio" name="effects" data-pref="effects" value="${l.value}" ${l.value === current.value ? 'checked' : ''}>
+            <span>${l.label}</span>
+          </label>`)}
+      </div>
+      <p class="levels-hint">${current.hint} Just for you.</p>
+    </div>`;
 }
 
 /** The hype sound switch, shown while hype mode is on. */
@@ -47,7 +60,7 @@ export function optionBadges(options = {}) {
   return on.length ? html`<div class="badges">${on.map((o) => html`<span class="badge">${o.label}</span>`)}</div>` : '';
 }
 
-export function homeView({ name, boardSize, options, inviteCode, error, busy, hype = false, sound = false }) {
+export function homeView({ name, boardSize, options, inviteCode, error, busy, effects = 'off', sound = false }) {
   const createPanel = html`
     <section class="panel">
       <h2>New room</h2>
@@ -84,8 +97,8 @@ export function homeView({ name, boardSize, options, inviteCode, error, busy, hy
       <p class="error" role="alert">${error}</p>
       <section class="panel prefs">
         <h2>Display</h2>
-        ${hypeSwitch(hype)}
-        ${hype ? soundSwitch(sound) : ''}
+        ${effectsPicker(effects)}
+        ${effects !== 'off' ? soundSwitch(sound) : ''}
       </section>
       <details class="panel rules">
         <summary>How to play</summary>

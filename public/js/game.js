@@ -1,7 +1,7 @@
 import { html, vibrate } from './dom.js';
 import { fitBoard, captionFont, GAP } from './fit.js';
-import { newMilestones, reachMilestones } from './hype.js';
-import { hypeSwitch, soundSwitch } from './lobby.js';
+import { newMilestones, reachMilestones, completedLines } from './hype.js';
+import { effectsPicker, soundSwitch } from './lobby.js';
 
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE = 10;
@@ -44,6 +44,7 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
     warned: false,
     lastWrongGuess: '',
     milestones: newMilestones(),
+    cols: 0, // columns of the current board layout, for line rays
   };
   const pendingFlips = new Map(); // key -> { down, count }
   let room = null;
@@ -77,6 +78,7 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
     const { width, height } = els.wrap.getBoundingClientRect();
     const fit = fitBoard(Math.floor(width), Math.floor(height), room.board.length);
     els.board.style.setProperty('--cols', fit.cols);
+    ui.cols = fit.cols;
     els.board.style.setProperty('--card-w', `${fit.cardWidth}px`);
     els.board.style.setProperty('--caption', `${captionFont(fit.cardWidth)}px`);
     els.board.style.width = `${fit.cols * fit.cardWidth + (fit.cols - 1) * GAP}px`;
@@ -347,7 +349,7 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
     return html`
       <h2>Game log</h2>
       ${log.length ? html`<ol class="log">${log.map(logEntry)}</ol>` : html`<p class="hint">No questions yet.</p>`}
-      <div class="prefs">${hypeSwitch(hype.enabled)}${hype.enabled ? soundSwitch(hype.soundEnabled) : ''}</div>
+      <div class="prefs">${effectsPicker(hype.level)}${hype.enabled ? soundSwitch(hype.soundEnabled) : ''}</div>
       <div class="answer-row">
         <button type="button" class="btn ghost" data-action="leave">Leave room</button>
         <button type="button" class="btn primary" data-action="close-sheet">Close</button>
@@ -462,10 +464,22 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
     vibrate(8);
     render();
     hype.react('flip', { el: els.board.querySelector(`[data-key="${CSS.escape(key)}"]`), down });
+    if (down) reactLines(key);
     send('game:flip', { key, down }).then(() => {
       const current = pendingFlips.get(key);
       if (current && (current.count -= 1) <= 0) pendingFlips.delete(key);
       render();
+    });
+  }
+
+  /** A ray for each row or column of your board that this card completes. */
+  function reactLines(key) {
+    if (!hype.enabled || !ui.cols) return;
+    const keys = room.board.map((c) => c.key);
+    const index = keys.indexOf(key);
+    const lines = completedLines(keys.length, ui.cols, index, (i) => isFlipped(keys[i]));
+    lines.forEach((line, n) => {
+      setTimeout(() => hype.react('line', { els: line.cards.map((i) => els.board.children[i]) }), n * 250);
     });
   }
 

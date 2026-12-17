@@ -137,6 +137,45 @@ export function ambientDelay(level, random = Math.random) {
   return Math.round(base * (0.6 + random() * 0.8));
 }
 
+/** The animation levels a player can pick. 'on' is the full hype mode. */
+export const LEVELS = Object.freeze(['off', 'light', 'on']);
+
+/** The stored preference as a level: anything unknown is off. */
+export function parseLevel(value) {
+  return LEVELS.includes(value) ? value : 'off';
+}
+
+/**
+ * The lines of a board laid out in `cols` columns: each row and each column
+ * of at least 2 cards, as lists of card indexes.
+ */
+export function boardLines(count, cols) {
+  const lines = [];
+  if (!(count > 1) || !(cols >= 1)) return lines;
+  const rows = Math.ceil(count / cols);
+  for (let r = 0; r < rows; r += 1) {
+    const row = [];
+    for (let c = 0; c < cols && r * cols + c < count; c += 1) row.push(r * cols + c);
+    if (row.length >= 2) lines.push({ kind: 'row', cards: row });
+  }
+  for (let c = 0; c < cols; c += 1) {
+    const col = [];
+    for (let i = c; i < count; i += cols) col.push(i);
+    if (col.length >= 2) lines.push({ kind: 'col', cards: col });
+  }
+  return lines;
+}
+
+/**
+ * The lines that ruling out card `index` completes: every card of the line is
+ * now ruled out (`isDown`), and the line goes through that card, so it was not
+ * complete before.
+ */
+export function completedLines(count, cols, index, isDown) {
+  return boardLines(count, cols)
+    .filter((line) => line.cards.includes(index) && line.cards.every(isDown));
+}
+
 /** The sound that goes with a big full-screen event. */
 export function messageSound(event) {
   switch (event.kind) {
@@ -159,14 +198,21 @@ export function createHype({
   sound = typeof window !== 'undefined' && window.document ? createSound({ storage }) : null,
   fx = null,
 } = {}) {
-  let enabled = false;
-  try { enabled = storage.getItem(PREF_KEY) === 'on'; } catch { /* storage blocked */ }
+  let level = 'off';
+  try { level = parseLevel(storage.getItem(PREF_KEY)); } catch { /* storage blocked */ }
+  // Any animations at all; `light` means small occasional effects only.
+  let enabled = level !== 'off';
+  let light = level === 'light';
+  const full = () => enabled && !light;
   let current = null; // { el, timer }
   const queue = [];
   const listeners = new Set();
   let game = null; // { getState, startedAt, callouts, timer }
   let effects = fx;
-  const markBody = () => globalThis.document?.body?.classList?.toggle('hype-on', enabled);
+  const markBody = () => {
+    globalThis.document?.body?.classList?.toggle('hype-on', full());
+    globalThis.document?.body?.classList?.toggle('hype-light', enabled && light);
+  };
   markBody();
   const getFx = () => (effects ??= createFx({ random }));
   const sfx = (name, delay) => { if (enabled) sound?.play(name, delay); };
@@ -264,7 +310,7 @@ export function createHype({
 
   // ---- Ambient: something happens on screen every second ----
   function ambientTick() {
-    if (!enabled || !game) return;
+    if (!full() || !game) return;
     const state = game.getState() ?? {};
     const level = tension(state);
     if (!document.hidden) {
@@ -314,14 +360,14 @@ export function createHype({
   }
 
   function startAmbient() {
-    if (!enabled || !game || game.timer) return;
+    if (!full() || !game || game.timer) return;
     game.timer = setTimeout(ambientTick, 300);
   }
 
   // Sparks wherever the player taps, in the lobby or in a game.
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('pointerdown', (event) => {
-      if (!enabled) return;
+      if (!full()) return;
       getFx().sparks(event.clientX, event.clientY);
     }, { capture: true, passive: true });
   }
@@ -329,6 +375,8 @@ export function createHype({
   /** Small reactions to what happens in the game. They never block a tap. */
   function react(kind, detail = {}) {
     if (!enabled) return;
+    if (kind === 'line') lineRay(detail);
+    if (light) { reactLight(kind, detail); return; }
     const f = getFx();
     const at = centerOf(detail.el);
     switch (kind) {
@@ -391,6 +439,46 @@ export function createHype({
     }
   }
 
+  /** A ray along a completed line of ruled-out cards, in both levels. */
+  function lineRay({ els: cards = [] }) {
+    const f = getFx();
+    f.ray(cards);
+    sfx('zap');
+    sfx('sparkle', 0.12);
+    if (full()) {
+      const mid = centerOf(cards[Math.floor(cards.length / 2)]);
+      f.shout(mid.x, mid.y - 20, 'COMBO!', 'cool');
+      sfx('elixir', 0.2);
+    }
+  }
+
+  /** Light level: a few small effects, never on the whole screen. */
+  function reactLight(kind, detail) {
+    if (kind === 'flip' && detail.down) {
+      const at = centerOf(detail.el);
+      getFx().puff(at.x, at.y);
+      sfx('pop');
+    } else if (kind === 'chosen') {
+      const at = centerOf(detail.el);
+      getFx().puff(at.x, at.y, ['✨', '🔒']);
+      sfx('sparkle');
+    }
+  }
+
+  /** Light level: a small banner instead of the full-screen animation. */
+  function playLight(event, message) {
+    const f = getFx();
+    f.banner(message.title, message.tone === 'good' ? 'good' : 'alert', { small: true });
+    if (event.kind === 'win') {
+      f.fireworks(3, 1200);
+      sfx('fanfare');
+    } else if (event.kind === 'loss') {
+      sfx('sad');
+    } else {
+      sfx(event.kind === 'wrong-guess' && event.by === 'you' ? 'no' : 'sparkle');
+    }
+  }
+
   function finale(event) {
     const f = getFx();
     if (event.kind === 'win') {
@@ -407,12 +495,17 @@ export function createHype({
   }
 
   return {
+    /** True when any animations are on, light or full. */
     get enabled() { return enabled; },
+    /** 'off', 'light' or 'on' (full hype). */
+    get level() { return level; },
     get soundEnabled() { return sound ? sound.enabled : false; },
-    setEnabled(on) {
-      enabled = on === true;
-      try { storage.setItem(PREF_KEY, enabled ? 'on' : 'off'); } catch { /* storage blocked */ }
-      if (!enabled) {
+    setLevel(next) {
+      level = parseLevel(next);
+      enabled = level !== 'off';
+      light = level === 'light';
+      try { storage.setItem(PREF_KEY, level); } catch { /* storage blocked */ }
+      if (!full()) {
         queue.length = 0;
         clear();
         stopAmbient();
@@ -422,6 +515,9 @@ export function createHype({
       }
       markBody();
       listeners.forEach((fn) => fn());
+    },
+    setEnabled(on) {
+      this.setLevel(on === true ? 'on' : 'off');
     },
     setSoundEnabled(on) {
       if (!sound) return;
@@ -439,6 +535,7 @@ export function createHype({
       if (!enabled) return;
       const message = hypeMessage(event, oppName);
       if (!message) return;
+      if (light) { playLight(event, message); return; }
       message.sound = messageSound(event);
       finale(event);
       if (!current) show(message);
