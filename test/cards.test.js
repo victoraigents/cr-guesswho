@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CATALOG, BOARD_SIZES, pickBoard, getCard } from '../src/cards.js';
+import { CATALOG, BOARD_SIZES, pickBoard, getCard, cardPool } from '../src/cards.js';
 import { seededRng } from './helpers.js';
 
 test('catalog has enough cards, each with metadata and an image', () => {
@@ -36,4 +36,25 @@ test('pickBoard rejects invalid sizes', () => {
   for (const size of [0, 5, 13, 31, 200, '24', undefined]) {
     assert.throws(() => pickBoard(size), RangeError);
   }
+});
+
+test('a troops-only board of every allowed size has only distinct troops', () => {
+  assert.ok(cardPool({ troopsOnly: true }).length >= Math.max(...BOARD_SIZES));
+  for (const size of BOARD_SIZES) {
+    for (let seed = 0; seed < 20; seed += 1) {
+      const board = pickBoard(size, seededRng(seed * 100 + size), { troopsOnly: true });
+      assert.equal(board.length, size);
+      assert.equal(new Set(board.map((c) => c.key)).size, size);
+      for (const card of board) assert.equal(card.type, 'Troop', `${card.key} is a ${card.type}`);
+    }
+  }
+});
+
+test('without troopsOnly, boards still draw spells and buildings', () => {
+  assert.equal(cardPool().length, CATALOG.length);
+  const types = new Set();
+  for (let seed = 0; seed < 20; seed += 1) {
+    for (const card of pickBoard(30, seededRng(seed))) types.add(card.type);
+  }
+  assert.ok(types.has('Spell') && types.has('Building'));
 });

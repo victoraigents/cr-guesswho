@@ -108,7 +108,7 @@ export class RoomManager {
 
   /** Deals a new random board, the same for both players, and starts a game on it. */
   deal(room) {
-    room.board = pickBoard(room.boardSize, this.rng);
+    room.board = pickBoard(room.boardSize, this.rng, { troopsOnly: room.options.troopsOnly });
     room.game = createGame({
       board: room.board, playerIds: room.players.map((p) => p.id), rng: this.rng, options: room.options,
     });

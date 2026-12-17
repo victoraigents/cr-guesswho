@@ -7,6 +7,7 @@ export const ROOM_OPTIONS = [
   { key: 'chooseSecret', label: 'Choose your own card', hint: 'Each player picks their secret card instead of getting a random one.' },
   { key: 'warnRuledOut', label: 'Warn when your card is ruled out', hint: 'Get an alert if your opponent rules out your secret card, usually a sign of a wrong answer.' },
   { key: 'faceToFace', label: 'Face to face', hint: 'Sitting together? Ask questions out loud: no turns, just your board, your card and Guess.' },
+  { key: 'troopsOnly', label: 'Troops only', hint: 'The board has troops only: no spells or buildings.' },
 ];
 
 function optionSwitches(options) {
@@ -67,7 +68,7 @@ export function homeView({ name, boardSize, options, inviteCode, error, busy }) 
           <li>Both players get the same random board, and the game gives each of you a secret card from it.</li>
           <li>On your turn, ask a yes/no question ("Is it a spell?", "4 elixir or more?").</li>
           <li>Tap cards to rule them out from the answers.</li>
-          <li>Name your opponent's card to win. A wrong guess crosses that card out and uses your turn.</li>
+          <li>Name your opponent's card to win. A wrong guess crosses that card out (and uses your turn, unless you play face to face).</li>
         </ol>
       </details>
     </section>`;
