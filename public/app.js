@@ -1,4 +1,4 @@
-import { homeView, waitingView, restoringView } from './js/lobby.js';
+import { homeView, waitingView, restoringView, publicRoomsList } from './js/lobby.js';
 import { createGameScreen } from './js/game.js';
 import { createHype } from './js/hype.js';
 
@@ -44,6 +44,7 @@ const state = {
   error: '',
   busy: false,
   restoring: false,
+  publicRooms: [],
 };
 
 // An invite link to another room wins over an old session.
@@ -80,6 +81,13 @@ function render() {
   else if (state.restoring) view = restoringView();
   else view = homeView({ ...state, hype: hype.enabled, sound: hype.soundEnabled });
   root.innerHTML = String(view);
+  renderPublicRooms();
+}
+
+/** Updates only the public room list, so typing a nickname is not interrupted. */
+function renderPublicRooms() {
+  const el = root.querySelector('[data-ref="public-rooms"]');
+  if (el) el.innerHTML = String(publicRoomsList(state.publicRooms, { busy: state.busy }));
 }
 
 function closeGame() {
@@ -193,6 +201,8 @@ root.addEventListener('click', async (event) => {
     render();
   } else if (action === 'create') {
     createRoom();
+  } else if (action === 'join-public') {
+    joinRoom(target.dataset.code);
   } else if (action === 'leave') {
     leaveRoom();
   } else if (action === 'share') {
@@ -239,6 +249,19 @@ root.addEventListener('input', (event) => {
   }
 });
 
+socket.on('lobby:rooms', (rooms) => {
+  state.publicRooms = Array.isArray(rooms) ? rooms : [];
+  renderPublicRooms();
+});
+
+async function watchLobby() {
+  const res = await send('lobby:watch');
+  if (res.ok) {
+    state.publicRooms = res.rooms;
+    renderPublicRooms();
+  }
+}
+
 socket.on('room:state', (room) => {
   state.room = room;
   render();
@@ -277,6 +300,7 @@ async function rejoin() {
 socket.on('connect', () => {
   showBanner('');
   rejoin();
+  watchLobby();
 });
 
 socket.on('disconnect', () => {

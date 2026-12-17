@@ -8,6 +8,7 @@ export const ROOM_OPTIONS = [
   { key: 'warnRuledOut', label: 'Warn when your card is ruled out', hint: 'Get an alert if your opponent rules out your secret card, usually a sign of a wrong answer.' },
   { key: 'faceToFace', label: 'Face to face', hint: 'Sitting together? Ask questions out loud: no turns, just your board, your card and Guess.' },
   { key: 'troopsOnly', label: 'Troops only', hint: 'The board has troops only: no spells or buildings.' },
+  { key: 'public', label: 'Public room', hint: 'List it on the home screen so anyone can join, no code needed.' },
 ];
 
 function optionSwitches(options) {
@@ -81,6 +82,10 @@ export function homeView({ name, boardSize, options, inviteCode, error, busy, hy
         <input id="name" name="name" value="${name}" maxlength="20" autocomplete="nickname" placeholder="e.g. Hog Rider fan" required>
       </label>
       ${inviteCode ? [joinPanel, createPanel] : [createPanel, joinPanel]}
+      <section class="panel public-rooms" aria-live="polite">
+        <h2>Public rooms</h2>
+        <div data-ref="public-rooms"></div>
+      </section>
       <p class="error" role="alert">${error}</p>
       <section class="panel prefs">
         <h2>Display</h2>
@@ -124,4 +129,24 @@ export function restoringView() {
       <h1 class="logo">Card Sleuth</h1>
       <div class="waiting-dots" aria-live="polite">Resuming your game<span>.</span><span>.</span><span>.</span></div>
     </section>`;
+}
+
+/** The public rooms waiting for a player, shown on the home screen. */
+export function publicRoomsList(rooms = [], { busy = false } = {}) {
+  if (!rooms.length) {
+    return html`<p class="hint">No public room right now. Create one with <b>Public room</b> on, and it shows up here for everyone.</p>`;
+  }
+  return html`
+    <ul class="public-list">
+      ${rooms.map((room) => html`
+        <li>
+          <div class="who">
+            <b>${room.host}</b>
+            <small>${room.boardSize} cards</small>
+            ${optionBadges({ ...room.options, public: false })}
+          </div>
+          <button type="button" class="btn primary" data-action="join-public" data-code="${room.code}" ${busy ? 'disabled' : ''}
+            aria-label="Join ${room.host}'s room">Join</button>
+        </li>`)}
+    </ul>`;
 }

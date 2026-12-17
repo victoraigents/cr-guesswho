@@ -18,6 +18,7 @@ The player who creates a room can turn these on. They apply to both players and 
 - **Warn when your card is ruled out**: alerts a player when the opponent rules out their secret card.
 - **Face to face**: questions are asked out loud, with no turns.
 - **Troops only**: the board is drawn from troops only, with no spells or buildings.
+- **Public room**: the room is listed on everyone's home screen while it waits for a second player, so anyone can join with one tap, no code needed. It leaves the list as soon as it is full, or when its host leaves or goes offline.
 
 ## Hype animations
 
