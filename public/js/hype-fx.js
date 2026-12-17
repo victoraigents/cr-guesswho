@@ -72,9 +72,51 @@ export function createFx({ random = Math.random } = {}) {
     spawn(`fx-stamp fx-${tone}`, { text, life: 1200, vars: { '--tilt': `${Math.round(random() * 16 - 8)}deg` } });
   }
 
-  /** A banner that sweeps across the screen. */
-  function banner(text, tone = 'hot') {
-    spawn(`fx-banner fx-${tone}`, { text, life: 1900 });
+  /** A banner that sweeps across the screen; `small` is a slim one for the light level. */
+  function banner(text, tone = 'hot', { small = false } = {}) {
+    spawn(`fx-banner fx-${tone}${small ? ' small' : ''}`, { text, life: 1900 });
+  }
+
+  /** A small puff of a few bits, for the light level. */
+  function puff(x, y, emoji = []) {
+    if (reducedMotion()) return;
+    spawn('fx-ring small', { x, y, vars: { '--s': 0.5 }, life: 700 });
+    for (let i = 0; i < 6; i += 1) {
+      const angle = (i / 6) * Math.PI * 2 + random();
+      const dist = 18 + random() * 22;
+      const el = spawn(emoji.length && i % 3 === 0 ? 'fx-shard emoji small' : 'fx-shard', {
+        x, y, life: 900,
+        text: emoji.length && i % 3 === 0 ? emoji[i % emoji.length] : '',
+        vars: { '--dx': `${Math.cos(angle) * dist}px`, '--dy': `${Math.sin(angle) * dist}px`, '--rot': `${Math.round(random() * 360)}deg` },
+      });
+      if (el && !el.textContent) el.style.background = COLORS[i % COLORS.length];
+    }
+  }
+
+  /** A ray that sweeps along a line of cards, lighting each one up as it passes. */
+  function ray(cards) {
+    const rects = cards.filter((el) => el?.getBoundingClientRect).map((el) => el.getBoundingClientRect());
+    if (rects.length < 2) return;
+    const center = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    const a = center(rects[0]);
+    const b = center(rects.at(-1));
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    const pad = Math.max(rects[0].width, rects[0].height) / 2;
+    spawn('fx-ray', {
+      x: a.x - Math.cos(angle) * pad,
+      y: a.y - Math.sin(angle) * pad,
+      life: 900,
+      vars: { '--len': `${length + pad * 2}px`, '--angle': `${angle}rad` },
+    });
+    rects.forEach((r, i) => {
+      const el = spawn('fx-glow', { x: r.left, y: r.top, life: 900, vars: { '--delay': `${i * 45}ms` } });
+      if (el) { el.style.width = `${r.width}px`; el.style.height = `${r.height}px`; }
+    });
+    if (!reducedMotion()) {
+      const end = center(rects.at(-1));
+      setTimeout(() => sparks(end.x, end.y), rects.length * 45);
+    }
   }
 
   /** An emote bubble near an edge of the screen. */
@@ -150,7 +192,7 @@ export function createFx({ random = Math.random } = {}) {
   }
 
   return {
-    explode, shout, stamp, banner, emote, rain, rise, elixirDrop, lightning, sparks, fireworks, randomPoint,
+    explode, shout, stamp, banner, puff, ray, emote, rain, rise, elixirDrop, lightning, sparks, fireworks, randomPoint,
     get reducedMotion() { return reducedMotion(); },
     clear() { layer?.replaceChildren(); },
   };

@@ -21,7 +21,11 @@ The player who creates a room can turn these on. They apply to both players and 
 
 ## Hype animations
 
-Each player can turn on **Hype animations**, on the home screen or in the in-game menu (Log). It only changes what that player sees and hears, and the setting is kept on the device. When it is on, something happens on screen every second:
+Each player picks an **Animations** level, on the home screen or in the in-game menu (Log): **Off**, **Light** or **Hype**. It only changes what that player sees and hears, and the setting is kept on the device.
+
+**Light** keeps things calm, with a few small effects: a ray sweeps along a row or column of your board when you rule out its last card, each card you rule out gives a small puff, and the last cards, wrong guesses and the end of the game get a small banner (with a few fireworks when you win). Nothing covers the screen and nothing plays in the background. The line ray also plays in Hype, with a COMBO! shout.
+
+With **Hype**, something happens on screen every second:
 
 - **All game long**: random explosions, rising elixir drops, crowns and emoji, emote bubbles, lightning, a glowing arena and sparks wherever you tap. These effects never block a tap.
 - **Arena callouts** on the clock: BATTLE!, then 2x ELIXIR! after 1 minute, OVERTIME!, 3x ELIXIR! and SUDDEN DEATH!

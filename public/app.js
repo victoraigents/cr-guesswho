@@ -78,7 +78,7 @@ function render() {
   let view;
   if (state.room) view = waitingView({ room: state.room, canShare: !!navigator.share });
   else if (state.restoring) view = restoringView();
-  else view = homeView({ ...state, hype: hype.enabled, sound: hype.soundEnabled });
+  else view = homeView({ ...state, effects: hype.level, sound: hype.soundEnabled });
   root.innerHTML = String(view);
 }
 
@@ -217,9 +217,9 @@ root.addEventListener('submit', (event) => {
 
 root.addEventListener('change', (event) => {
   // A display preference of this player, in the lobby or in a game.
-  if (event.target.dataset?.pref === 'hype') {
-    hype.setEnabled(event.target.checked);
-    if (!gameScreen) render(); // show or hide the sound switch
+  if (event.target.dataset?.pref === 'effects') {
+    hype.setLevel(event.target.value);
+    if (!gameScreen) render(); // update the hint and the sound switch
     return;
   }
   if (event.target.dataset?.pref === 'hype-sound') {
