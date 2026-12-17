@@ -41,10 +41,25 @@ export function reachMilestones(reached, { opponentRemaining, ownRemaining }) {
 }
 
 /**
- * What a hype event shows. `level` (1 to 5) sets how loud it is: the size of
- * the shake and the number of particles.
+ * Whether a full-screen event shakes the whole screen. Only the very biggest
+ * moments do: someone is down to their last card, or you win. Nothing else
+ * shakes the screen (flips, answers and callouts animate without it).
+ */
+export function shakesScreen(event) {
+  if (event?.kind === 'win') return true;
+  return event?.kind === 'milestone' && event.count === 1;
+}
+
+/**
+ * What a hype event shows. `level` (1 to 5) sets how loud it is: the number
+ * of particles and explosions. `shake` says whether the screen shakes.
  */
 export function hypeMessage(event, oppName = 'Opponent') {
+  const message = messageFor(event, oppName);
+  return message && { ...message, shake: shakesScreen(event) };
+}
+
+function messageFor(event, oppName) {
   switch (event.kind) {
     case 'milestone': {
       const n = event.count;
@@ -213,9 +228,9 @@ export function createHype({
     return out;
   }
 
-  function shake(level) {
+  /** One short, gentle shake of the whole screen, for the biggest moments only. */
+  function shake() {
     if (!root.classList) return;
-    root.style.setProperty('--hype-shake', `${2 + level * 2}px`);
     root.classList.remove('hype-shake');
     void root.offsetWidth; // restart the shake animation
     root.classList.add('hype-shake');
@@ -242,7 +257,7 @@ export function createHype({
       showNext();
     });
     document.body.append(el);
-    shake(message.level);
+    if (message.shake) shake();
     if (message.sound) sfx(message.sound);
     sfx('bigboom');
     // Explosions all around the message.
@@ -277,7 +292,6 @@ export function createHype({
         const callout = BATTLE_CALLOUTS[due];
         f.banner(callout.title, 'hot');
         f.lightning();
-        shake(3);
         sfx(callout.sound);
       } else {
         const roll = random();
@@ -326,6 +340,17 @@ export function createHype({
     }, { capture: true, passive: true });
   }
 
+  /** Plays a CSS animation on a card once, restarting it if it is already playing. */
+  function animateCard(el, className) {
+    if (!el?.classList) return;
+    el.classList.remove('hype-flip-down', 'hype-flip-up', 'hype-smash', 'hype-wave');
+    void el.offsetWidth; // restart the animation
+    el.classList.add(className);
+    const done = () => el.classList.remove(className);
+    el.addEventListener('animationend', done, { once: true });
+    setTimeout(done, 1500); // in case the animation never runs (reduced motion)
+  }
+
   /** Small reactions to what happens in the game. They never block a tap. */
   function react(kind, detail = {}) {
     if (!enabled) return;
@@ -336,9 +361,10 @@ export function createHype({
         if (detail.down) {
           f.explode(at.x, at.y, { size: 0.9, emoji: ['💥', '🔥', '💀'] });
           f.shout(at.x, at.y - 20, pick(SPELL_SHOUTS, random), 'hot');
-          shake(1);
+          animateCard(detail.el, 'hype-flip-down');
           sfx('boom');
         } else {
+          animateCard(detail.el, 'hype-flip-up');
           f.explode(at.x, at.y, { size: 0.5, emoji: ['✨', '💜'] });
           f.shout(at.x, at.y - 20, 'REVIVED!', 'cool');
           sfx('sparkle');
@@ -367,9 +393,26 @@ export function createHype({
       case 'answer':
         f.stamp(detail.yes ? 'YES!' : 'NO!', detail.yes ? 'good' : 'alert');
         f.explode(window.innerWidth / 2, window.innerHeight / 2, { size: 1.3, emoji: detail.yes ? ['✅', '👍', '🔥'] : ['❌', '👎', '💢'] });
-        shake(2);
         sfx(detail.yes ? 'yes' : 'no');
         if (random() < 0.6) setTimeout(() => f.emote(pick(EMOTES, random)), 500);
+        break;
+      case 'smash':
+        // Your own wrong guess: the crossed card pops up and slams down.
+        animateCard(detail.el, 'hype-smash');
+        setTimeout(() => {
+          const p = centerOf(detail.el);
+          f.explode(p.x, p.y, { size: 1.8, emoji: ['❌', '💥', '💀'] });
+          f.shout(p.x, p.y - 30, 'SMASHED!', 'alert');
+        }, 280);
+        break;
+      case 'wave':
+        // A wave across your board, card by card.
+        if (detail.el?.children) {
+          [...detail.el.children].forEach((card, i) => {
+            card.style.setProperty('--wave-delay', `${Math.min(i * 35, 900)}ms`);
+            animateCard(card, 'hype-wave');
+          });
+        }
         break;
       case 'your-turn':
         f.banner('⚔️ YOUR TURN! ⚔️', 'hot');
