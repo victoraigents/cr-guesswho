@@ -19,6 +19,17 @@ The player who creates a room can turn these on. They apply to both players and 
 - **Face to face**: questions are asked out loud, with no turns.
 - **Troops only**: the board is drawn from troops only, with no spells or buildings.
 
+## Hype animations
+
+Each player can turn on **Hype animations**, on the home screen or in the in-game menu (Log). It only changes what that player sees, and the setting is kept on the device. When it is on, big full-screen animations with flashes, shake, confetti and emoji play when:
+
+- the opponent gets down to 10, 5, 3, 2 and then 1 card left;
+- your own board gets down to 5, 2 and then 1 card left;
+- someone makes a wrong guess;
+- the game is won or lost.
+
+Each milestone plays once per game and resets on a rematch. An animation lasts about 2 seconds, and a tap dismisses it. With the system's reduced-motion setting, the text and colours stay but the shake and particles are dropped.
+
 ## Implementation plan
 
 The work is tracked as GitHub issues, done in this order:
