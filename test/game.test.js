@@ -63,12 +63,38 @@ test('a right guess wins', () => {
   assert.throws(() => ask(game, second, 'Hi?'), { code: 'game_over' });
 });
 
-test('a wrong guess loses', () => {
+test('a wrong guess crosses the card, uses the turn and keeps the game going', () => {
   const { game, first, second } = setup();
   const wrong = game.keys.find((k) => k !== game.secrets[second]);
   guess(game, first, wrong);
-  assert.equal(game.winner, second);
-  assert.equal(game.log.at(-1).correct, false);
+  assert.equal(game.phase, 'ask');
+  assert.equal(game.turn, second);
+  assert.equal(game.winner, null);
+
+  const mine = gameViewFor(game, first);
+  assert.deepEqual(mine.wrongGuesses, [wrong]);
+  assert.ok(mine.flipped.includes(wrong));
+  const theirs = gameViewFor(game, second);
+  assert.deepEqual(theirs.wrongGuesses, []);
+  assert.equal(theirs.opponentRemaining, 11);
+  assert.deepEqual(theirs.log.at(-1), { kind: 'guess', by: 'opponent', key: wrong, correct: false });
+
+  assert.throws(() => flip(game, first, wrong, false), { code: 'already_guessed' });
+  assert.ok(game.flipped[first].has(wrong));
+
+  ask(game, second, 'Is it a spell?');
+  answer(game, first, true);
+  assert.throws(() => guess(game, first, wrong), { code: 'already_guessed' });
+  assert.equal(game.turn, first);
+  guess(game, first, game.secrets[second]);
+  assert.deepEqual([game.phase, game.winner], ['over', first]);
+});
+
+test('a card ruled out by hand can still be guessed', () => {
+  const { game, first, second } = setup();
+  flip(game, first, game.secrets[second], true);
+  guess(game, first, game.secrets[second]);
+  assert.equal(game.winner, first);
 });
 
 test('guesses must name a board card', () => {

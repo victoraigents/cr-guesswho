@@ -44,7 +44,9 @@ export function createGame({ board, playerIds, rng = Math.random, options = {} }
     // Face to face: ['choose' ->] 'play' -> 'over' (questions are spoken, no turns)
     phase: rules.chooseSecret ? 'choose' : playPhase(rules),
     question: null,
+    // Cards a player ruled out on their own board. Wrong guesses stay in it for good.
     flipped: { [a]: new Set(), [b]: new Set() },
+    wrongGuesses: { [a]: new Set(), [b]: new Set() },
     log: [],
     winner: null,
     rematch: new Set(),
@@ -133,7 +135,10 @@ export function answer(game, playerId, yes) {
   game.phase = 'ask';
 }
 
-/** The player whose turn it is names the opponent's card. Right wins, wrong loses. */
+/**
+ * The player names the opponent's card. Right wins. Wrong crosses the card out
+ * on the guesser's board for good and, in turn mode, ends their turn.
+ */
 export function guess(game, playerId, key) {
   assertPlayer(game, playerId);
   assertNotChoosing(game);
@@ -142,18 +147,27 @@ export function guess(game, playerId, key) {
   const canGuess = game.phase === 'play' || (game.phase === 'ask' && game.turn === playerId);
   if (!canGuess) throw new GameError('not_your_turn', 'You can only guess on your turn.');
   assertKey(game, key);
+  if (game.wrongGuesses[playerId].has(key)) throw new GameError('already_guessed', 'You already guessed this card.');
   const opponent = opponentOf(game, playerId);
   const correct = game.secrets[opponent] === key;
-  game.winner = correct ? playerId : opponent;
-  game.phase = 'over';
-  game.question = null;
   addLog(game, { kind: 'guess', by: playerId, key, correct });
+  if (correct) {
+    game.winner = playerId;
+    game.phase = 'over';
+    return;
+  }
+  game.wrongGuesses[playerId].add(key);
+  game.flipped[playerId].add(key);
+  if (game.phase === 'ask') game.turn = opponent;
 }
 
 /** Rules a card out (down = true) or back in on the player's own board. */
 export function flip(game, playerId, key, down) {
   assertPlayer(game, playerId);
   assertKey(game, key);
+  if (!down && game.wrongGuesses[playerId].has(key)) {
+    throw new GameError('already_guessed', 'You guessed this card wrong: it stays ruled out.');
+  }
   if (down) game.flipped[playerId].add(key);
   else game.flipped[playerId].delete(key);
 }
@@ -184,6 +198,7 @@ export function gameViewFor(game, playerId) {
     opponentReady: game.secrets[opponent] !== null,
     opponentSecret: game.phase === 'over' ? game.secrets[opponent] : null,
     flipped: [...game.flipped[playerId]],
+    wrongGuesses: [...game.wrongGuesses[playerId]],
     opponentRemaining: game.keys.length - game.flipped[opponent].size,
     log: game.log.map((entry) => ({ ...entry, by: who(entry.by) })),
     winner: game.winner && who(game.winner),

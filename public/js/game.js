@@ -40,6 +40,7 @@ export function createGameScreen(root, { send, leave, toast }) {
     panelSig: '',
     lastPrompt: '',
     warned: false,
+    lastWrongGuess: '',
   };
   const pendingFlips = new Map(); // key -> { down, count }
   let room = null;
@@ -83,6 +84,7 @@ export function createGameScreen(root, { send, leave, toast }) {
   // ---- State helpers ----
   const game = () => room.game;
   const oppName = () => room.opponent?.name ?? 'Opponent';
+  const isCrossed = (key) => game().wrongGuesses.includes(key);
   const isFlipped = (key) => {
     const pending = pendingFlips.get(key);
     if (pending) return pending.down;
@@ -112,9 +114,13 @@ export function createGameScreen(root, { send, leave, toast }) {
       layout();
     }
     for (const el of els.board.children) {
-      const down = isFlipped(el.dataset.key);
+      const { key } = el.dataset;
+      const down = isFlipped(key);
+      const crossed = isCrossed(key);
       el.classList.toggle('down', down);
+      el.classList.toggle('crossed', crossed);
       el.setAttribute('aria-pressed', String(down));
+      el.setAttribute('aria-label', crossed ? `${cards.get(key).name} (wrong guess)` : cards.get(key).name);
     }
     els.board.classList.toggle('guessing', ui.guessMode);
     els.board.classList.toggle('choosing', actionKind() === 'choose');
@@ -140,10 +146,17 @@ export function createGameScreen(root, { send, leave, toast }) {
       <b>${g.opponentRemaining}</b><small> left</small>`);
   }
 
-  function lastExchange() {
+  /** The latest answered question or wrong guess, whichever came last. */
+  function lastEvent() {
     const log = game().log;
-    for (let i = log.length - 1; i > 0; i -= 1) {
-      if (log[i].kind === 'answer' && log[i - 1].kind === 'question') {
+    for (let i = log.length - 1; i >= 0; i -= 1) {
+      if (log[i].kind === 'guess' && !log[i].correct) {
+        const name = cards.get(log[i].key)?.name ?? log[i].key;
+        return log[i].by === 'you'
+          ? html`<p class="last"><b class="no">Wrong</b> — it's not ${name}.</p>`
+          : html`<p class="last">${oppName()} guessed ${name} — <b class="no">wrong!</b></p>`;
+      }
+      if (i > 0 && log[i].kind === 'answer' && log[i - 1].kind === 'question') {
         const who = log[i - 1].by === 'you' ? 'You' : oppName();
         return html`<p class="last"><span class="muted">${who} asked:</span> ${log[i - 1].text}
           <b class="${log[i].yes ? 'yes' : 'no'}">${log[i].yes ? 'YES' : 'NO'}</b></p>`;
@@ -172,6 +185,10 @@ export function createGameScreen(root, { send, leave, toast }) {
       </button>`;
   }
 
+  function wrongGuessCost() {
+    return game().phase === 'play' ? 'A wrong guess crosses it out.' : 'A wrong guess crosses it out and ends your turn.';
+  }
+
   function actionArea(kind) {
     const g = game();
     switch (kind) {
@@ -187,7 +204,7 @@ export function createGameScreen(root, { send, leave, toast }) {
           </form>`;
       case 'guess':
         return html`
-          <p class="state"><b>Guess mode.</b> Tap the card you think ${oppName()} has. A wrong guess loses!</p>
+          <p class="state"><b>Guess mode.</b> Tap the card you think ${oppName()} has. ${wrongGuessCost()}</p>
           <button type="button" class="btn block" data-action="cancel-guess">Cancel</button>`;
       case 'waiting-answer':
         return html`
@@ -247,7 +264,7 @@ export function createGameScreen(root, { send, leave, toast }) {
         ${secretButton()}
         <div class="panel-main">
           ${ruledOutWarning()}
-          ${lastExchange()}
+          ${lastEvent()}
           ${actionArea(kind)}
         </div>
       </div>`);
@@ -280,13 +297,17 @@ export function createGameScreen(root, { send, leave, toast }) {
           <p class="meta">${card.type} · ${card.rarity}</p>
         </div>
       </div>
-      ${actionKind() === 'choose' ? html`
+      ${isCrossed(key) ? html`
+        <p class="warn">You guessed <b>${card.name}</b>: it's not ${oppName()}'s card.</p>
+        <div class="answer-row">
+          <button type="button" class="btn primary" data-action="close-sheet">Close</button>
+        </div>` : actionKind() === 'choose' ? html`
         <p class="hint-line">Make <b>${card.name}</b> your secret card? ${oppName()} will try to guess it.</p>
         <div class="answer-row">
           <button type="button" class="btn primary" data-action="choose-card" data-key="${key}">Choose it</button>
           <button type="button" class="btn" data-action="close-sheet">Cancel</button>
         </div>` : ui.guessMode ? html`
-        <p class="warn">Is <b>${card.name}</b> ${oppName()}'s card? A wrong guess loses the game.</p>
+        <p class="warn">Is <b>${card.name}</b> ${oppName()}'s card? ${wrongGuessCost()}</p>
         <div class="answer-row">
           <button type="button" class="btn bad" data-action="confirm-guess" data-key="${key}">Guess it</button>
           <button type="button" class="btn" data-action="close-sheet">Cancel</button>
@@ -302,7 +323,7 @@ export function createGameScreen(root, { send, leave, toast }) {
     if (entry.kind === 'question') return html`<li class="q ${entry.by}"><b>${who}:</b> ${entry.text}</li>`;
     if (entry.kind === 'answer') return html`<li class="a ${entry.by}"><b>${who}:</b> <span class="${entry.yes ? 'yes' : 'no'}">${entry.yes ? 'Yes' : 'No'}</span></li>`;
     const card = cards.get(entry.key);
-    return html`<li class="g ${entry.by}"><b>${who}</b> guessed <b>${card?.name ?? entry.key}</b>: ${entry.correct ? 'right!' : 'wrong.'}</li>`;
+    return html`<li class="g ${entry.by}"><b>${who}</b> guessed <b>${card?.name ?? entry.key}</b> — ${entry.correct ? 'right!' : 'wrong!'}</li>`;
   }
 
   function logSheet() {
@@ -321,11 +342,7 @@ export function createGameScreen(root, { send, leave, toast }) {
     const mine = cards.get(g.secret);
     const theirs = cards.get(g.opponentSecret);
     const last = g.log.at(-1);
-    const how = last?.kind === 'guess'
-      ? (last.by === 'you'
-        ? (last.correct ? `You found ${theirs.name}!` : `You guessed ${cards.get(last.key)?.name}, but it was ${theirs.name}.`)
-        : (last.correct ? `${oppName()} found your ${mine.name}.` : `${oppName()} guessed ${cards.get(last.key)?.name} and was wrong!`))
-      : '';
+    const how = last?.by === 'you' ? `You found ${theirs.name}!` : `${oppName()} found your ${mine.name}.`;
     let rematch;
     if (room.opponent?.left) rematch = html`<p>${oppName()} left the room.</p>`;
     else if (g.rematch.you) rematch = html`<button type="button" class="btn primary block" disabled>Waiting for ${oppName()}…</button>`;
@@ -353,6 +370,18 @@ export function createGameScreen(root, { send, leave, toast }) {
       toast(`${oppName()} ruled out your card!`);
     }
     ui.warned = warned;
+    // A player can't guess the same card twice, so who + card names one wrong guess.
+    const last = game().log.at(-1);
+    const wrongGuess = last?.kind === 'guess' && !last.correct ? `${last.by}:${last.key}` : '';
+    if (wrongGuess && wrongGuess !== ui.lastWrongGuess && prevRoom) {
+      const name = cards.get(last.key)?.name ?? last.key;
+      if (last.by === 'you') toast(`Wrong — it's not ${name}`);
+      else {
+        vibrate([60, 40, 60]);
+        toast(`${oppName()} guessed ${name} — wrong!`);
+      }
+    }
+    ui.lastWrongGuess = wrongGuess;
     const prompt = (() => {
       const kind = actionKind();
       return ['ask', 'must-answer', 'guess', 'choose'].includes(kind) ? `${kind}:${game().log.length}` : '';
@@ -393,7 +422,7 @@ export function createGameScreen(root, { send, leave, toast }) {
   function onCardTap(key) {
     if (game().phase === 'over') return openDetail(key);
     if (actionKind() === 'choose') return openDetail(key);
-    if (ui.guessMode) return openDetail(key);
+    if (ui.guessMode || isCrossed(key)) return openDetail(key);
     return flip(key, !isFlipped(key));
   }
 
@@ -522,7 +551,7 @@ export function createGameScreen(root, { send, leave, toast }) {
       cards = new Map(room.board.map((card) => [card.key, card]));
       if (room.board.map((c) => c.key).join() !== ui.boardSig) {
         // New game (first deal or rematch): reset local state.
-        Object.assign(ui, { guessMode: false, secretShown: false, sheet: null, resultDismissed: false, panelSig: '', warned: false });
+        Object.assign(ui, { guessMode: false, secretShown: false, sheet: null, resultDismissed: false, panelSig: '', warned: false, lastWrongGuess: '' });
         pendingFlips.clear();
       }
       const canGuess = game().phase === 'play' || (game().phase === 'ask' && game().turn === 'you');

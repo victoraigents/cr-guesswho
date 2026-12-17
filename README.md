@@ -6,7 +6,7 @@ A two-player deduction game played in the browser on two phones, using Clash Roy
 2. Player 2 joins with the 4-letter room code or the share link.
 3. The server deals a random board that both players share, and gives each player a hidden secret card from it. Each room and each rematch gets a new board.
 4. Players take turns asking yes/no questions ("Does it cost 4 elixir or more?") and tap cards to rule them out.
-5. Name your opponent's card to win. A wrong guess loses the game.
+5. Name your opponent's card to win. A wrong guess does not end the game: the card is crossed out on your board for good, your opponent is told, and in turn mode the guess uses your turn. In face-to-face mode, play just continues.
 
 The phone layout comes first: the whole board fits on one portrait screen.
 
