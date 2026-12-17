@@ -18,15 +18,21 @@ export function isValidBoardSize(size) {
   return BOARD_SIZES.includes(size);
 }
 
+/** The cards a board is drawn from: every card, or only troops with `troopsOnly`. */
+export function cardPool({ troopsOnly = false } = {}) {
+  return troopsOnly ? CATALOG.filter((card) => card.type === 'Troop') : CATALOG;
+}
+
 /**
  * Returns `size` distinct random cards from the catalog, in random order.
  * `rng` returns a float in [0, 1), like Math.random.
+ * With `{ troopsOnly: true }`, only troops are drawn (no spells or buildings).
  */
-export function pickBoard(size, rng = Math.random) {
+export function pickBoard(size, rng = Math.random, { troopsOnly = false } = {}) {
   if (!isValidBoardSize(size)) {
     throw new RangeError(`Board size must be one of ${BOARD_SIZES.join(', ')}`);
   }
-  const pool = [...CATALOG];
+  const pool = [...cardPool({ troopsOnly })];
   // Partial Fisher-Yates shuffle: the first `size` slots end up random.
   for (let i = 0; i < size; i += 1) {
     const j = i + Math.floor(rng() * (pool.length - i));

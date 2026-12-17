@@ -11,13 +11,14 @@ export class GameError extends Error {
   }
 }
 
-/** Room options that change the rules. Anything not a boolean true is off. */
+/** Room options that change the rules or the board. Anything not a boolean true is off. */
 export function cleanOptions(options) {
   const o = options && typeof options === 'object' ? options : {};
   return {
     chooseSecret: o.chooseSecret === true,
     faceToFace: o.faceToFace === true,
     warnRuledOut: o.warnRuledOut === true,
+    troopsOnly: o.troopsOnly === true,
   };
 }
 

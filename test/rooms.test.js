@@ -57,3 +57,24 @@ test('names are cleaned and required; board size is checked', () => {
   const rooms = new RoomManager();
   assert.throws(() => rooms.create({ name: 'A', boardSize: 99 }), { code: 'invalid_board_size' });
 });
+
+test('a troops-only room deals troops only, on the first deal and every rematch', () => {
+  const rooms = new RoomManager({ rng: seededRng(3) });
+  const { room } = rooms.create({ name: 'Ana', boardSize: 30, options: { troopsOnly: true } });
+  rooms.join({ code: room.code, name: 'Bob' });
+  const onlyTroops = () => room.board.every((card) => card.type === 'Troop');
+  assert.ok(onlyTroops());
+  for (let i = 0; i < 5; i += 1) {
+    rooms.deal(room);
+    assert.ok(onlyTroops());
+  }
+  assert.equal(rooms.viewFor(room, room.players[0].id).options.troopsOnly, true);
+});
+
+test('troopsOnly is off unless it is a real true', () => {
+  const rooms = new RoomManager({ rng: seededRng(4) });
+  for (const value of [undefined, 'yes', 1, 'true']) {
+    const { room } = rooms.create({ name: 'Ana', options: { troopsOnly: value } });
+    assert.equal(room.options.troopsOnly, false);
+  }
+});

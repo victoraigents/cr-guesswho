@@ -10,6 +10,15 @@ A two-player deduction game played in the browser on two phones, using Clash Roy
 
 The phone layout comes first: the whole board fits on one portrait screen.
 
+## Room options
+
+The player who creates a room can turn these on. They apply to both players and to every rematch.
+
+- **Choose your own card**: each player picks their secret card instead of getting a random one.
+- **Warn when your card is ruled out**: alerts a player when the opponent rules out their secret card.
+- **Face to face**: questions are asked out loud, with no turns.
+- **Troops only**: the board is drawn from troops only, with no spells or buildings.
+
 ## Implementation plan
 
 The work is tracked as GitHub issues, done in this order:
