@@ -1,11 +1,13 @@
 import { homeView, waitingView, restoringView } from './js/lobby.js';
 import { createGameScreen } from './js/game.js';
+import { createHype } from './js/hype.js';
 
 const socket = window.io();
 const root = document.getElementById('app');
 const toastEl = document.getElementById('toast');
 const bannerEl = document.getElementById('banner');
 const params = new URLSearchParams(location.search);
+const hype = createHype({ root });
 
 function loadOptions() {
   try {
@@ -65,7 +67,7 @@ function render() {
       const container = document.createElement('div');
       container.className = 'game-root';
       root.replaceChildren(container);
-      gameScreen = createGameScreen(container, { send, leave: leaveRoom, toast });
+      gameScreen = createGameScreen(container, { send, leave: leaveRoom, toast, hype });
       gameRoomCode = state.room.code;
       keepAwake();
     }
@@ -76,13 +78,14 @@ function render() {
   let view;
   if (state.room) view = waitingView({ room: state.room, canShare: !!navigator.share });
   else if (state.restoring) view = restoringView();
-  else view = homeView(state);
+  else view = homeView({ ...state, hype: hype.enabled });
   root.innerHTML = String(view);
 }
 
 function closeGame() {
   if (!gameScreen) return;
   gameScreen.destroy();
+  hype.stop();
   gameScreen = null;
   gameRoomCode = null;
   releaseWakeLock();
@@ -213,6 +216,11 @@ root.addEventListener('submit', (event) => {
 });
 
 root.addEventListener('change', (event) => {
+  // A display preference of this player, in the lobby or in a game.
+  if (event.target.dataset?.pref === 'hype') {
+    hype.setEnabled(event.target.checked);
+    return;
+  }
   const key = event.target.dataset?.option;
   if (!key) return;
   state.options = { ...state.options, [key]: event.target.checked };

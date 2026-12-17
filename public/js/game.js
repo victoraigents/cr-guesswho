@@ -1,5 +1,7 @@
 import { html, vibrate } from './dom.js';
 import { fitBoard, captionFont, GAP } from './fit.js';
+import { newMilestones, reachMilestones } from './hype.js';
+import { hypeSwitch } from './lobby.js';
 
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE = 10;
@@ -30,7 +32,7 @@ function cardMeta(card) {
  * so that typing a question, scrolling the board or reading the log is not
  * reset by every state update.
  */
-export function createGameScreen(root, { send, leave, toast }) {
+export function createGameScreen(root, { send, leave, toast, hype }) {
   const ui = {
     guessMode: false,
     secretShown: false,
@@ -41,6 +43,7 @@ export function createGameScreen(root, { send, leave, toast }) {
     lastPrompt: '',
     warned: false,
     lastWrongGuess: '',
+    milestones: newMilestones(),
   };
   const pendingFlips = new Map(); // key -> { down, count }
   let room = null;
@@ -331,6 +334,7 @@ export function createGameScreen(root, { send, leave, toast }) {
     return html`
       <h2>Game log</h2>
       ${log.length ? html`<ol class="log">${log.map(logEntry)}</ol>` : html`<p class="hint">No questions yet.</p>`}
+      <div class="prefs">${hypeSwitch(hype.enabled)}</div>
       <div class="answer-row">
         <button type="button" class="btn ghost" data-action="leave">Leave room</button>
         <button type="button" class="btn primary" data-action="close-sheet">Close</button>
@@ -380,8 +384,10 @@ export function createGameScreen(root, { send, leave, toast }) {
         vibrate([60, 40, 60]);
         toast(`${oppName()} guessed ${name} — wrong!`);
       }
+      hype.play({ kind: 'wrong-guess', by: last.by, card: name }, oppName());
     }
     ui.lastWrongGuess = wrongGuess;
+    notifyHype(prevRoom);
     const prompt = (() => {
       const kind = actionKind();
       return ['ask', 'must-answer', 'guess', 'choose'].includes(kind) ? `${kind}:${game().log.length}` : '';
@@ -389,6 +395,23 @@ export function createGameScreen(root, { send, leave, toast }) {
     if (prompt && prompt !== ui.lastPrompt && prevRoom) vibrate([25, 40, 25]);
     ui.lastPrompt = prompt;
     document.title = prompt ? '● Your move · Card Sleuth' : 'Card Sleuth';
+  }
+
+  /** Hype milestones and the end of the game. Each milestone counts once per game. */
+  function notifyHype(prevRoom) {
+    const g = game();
+    if (g.phase === 'over') {
+      if (prevRoom && prevRoom.game.phase !== 'over') hype.play({ kind: g.winner === 'you' ? 'win' : 'loss' }, oppName());
+      return;
+    }
+    if (g.phase === 'choose') return;
+    const { reached, events } = reachMilestones(ui.milestones, {
+      opponentRemaining: g.opponentRemaining,
+      ownRemaining: room.board.length - g.flipped.length,
+    });
+    ui.milestones = reached;
+    // The first state after a (re)load only records what was already reached.
+    if (prevRoom) events.forEach((event) => hype.play(event, oppName()));
   }
 
   function render() {
@@ -551,7 +574,11 @@ export function createGameScreen(root, { send, leave, toast }) {
       cards = new Map(room.board.map((card) => [card.key, card]));
       if (room.board.map((c) => c.key).join() !== ui.boardSig) {
         // New game (first deal or rematch): reset local state.
-        Object.assign(ui, { guessMode: false, secretShown: false, sheet: null, resultDismissed: false, panelSig: '', warned: false, lastWrongGuess: '' });
+        Object.assign(ui, {
+          guessMode: false, secretShown: false, sheet: null, resultDismissed: false, panelSig: '', warned: false, lastWrongGuess: '',
+          milestones: newMilestones(),
+        });
+        hype.stop();
         pendingFlips.clear();
       }
       const canGuess = game().phase === 'play' || (game().phase === 'ask' && game().turn === 'you');
@@ -561,6 +588,7 @@ export function createGameScreen(root, { send, leave, toast }) {
     },
     destroy() {
       resizeObserver.disconnect();
+      hype.stop();
       document.title = 'Card Sleuth';
     },
   };

@@ -22,12 +22,22 @@ function optionSwitches(options) {
     </div>`;
 }
 
+/** The hype mode switch: a display preference of this player, not a room option. */
+export function hypeSwitch(on) {
+  return html`
+    <label class="switch">
+      <input type="checkbox" data-pref="hype" ${on ? 'checked' : ''}>
+      <span class="track" aria-hidden="true"></span>
+      <span class="text"><b>Hype animations</b><small>Big, loud animations when the end gets close, on wrong guesses and at the end. Just for you.</small></span>
+    </label>`;
+}
+
 export function optionBadges(options = {}) {
   const on = ROOM_OPTIONS.filter((o) => options[o.key]);
   return on.length ? html`<div class="badges">${on.map((o) => html`<span class="badge">${o.label}</span>`)}</div>` : '';
 }
 
-export function homeView({ name, boardSize, options, inviteCode, error, busy }) {
+export function homeView({ name, boardSize, options, inviteCode, error, busy, hype = false }) {
   const createPanel = html`
     <section class="panel">
       <h2>New room</h2>
@@ -62,6 +72,10 @@ export function homeView({ name, boardSize, options, inviteCode, error, busy }) 
       </label>
       ${inviteCode ? [joinPanel, createPanel] : [createPanel, joinPanel]}
       <p class="error" role="alert">${error}</p>
+      <section class="panel prefs">
+        <h2>Display</h2>
+        ${hypeSwitch(hype)}
+      </section>
       <details class="panel rules">
         <summary>How to play</summary>
         <ol>

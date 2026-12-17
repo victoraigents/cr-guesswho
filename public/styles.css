@@ -539,6 +539,84 @@ body.in-game .toast.show { transform: translate(-50%, 0); }
 }
 .legal a { color: inherit; }
 
+/* Hype mode: full-screen, short and loud. Tapping it dismisses it.
+   Its resting state is the visible one, so it still shows with reduced motion. */
+.prefs .switch { margin: 0; }
+.sheet .prefs { margin: 0.8rem 0; }
+.hype {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  touch-action: none;
+  background: radial-gradient(circle at 50% 45%, var(--hype-glow) 0%, transparent 65%), rgba(0, 0, 0, 0.35);
+  animation: hype-flash 450ms ease-out;
+}
+.hype-good { --hype-glow: color-mix(in srgb, var(--ok) 70%, transparent); --hype-ink: #b8ffd9; }
+.hype-alert { --hype-glow: color-mix(in srgb, var(--bad) 75%, transparent); --hype-ink: #ffd166; }
+.hype-text {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1rem;
+  text-align: center;
+  animation: hype-zoom 700ms cubic-bezier(0.2, 1.6, 0.4, 1), hype-bounce 900ms ease-in-out 700ms infinite;
+}
+.hype-text strong {
+  font-size: clamp(3rem, 17vw, 7rem);
+  font-weight: 900;
+  line-height: 0.95;
+  color: var(--hype-ink);
+  -webkit-text-stroke: 3px #000;
+  paint-order: stroke fill;
+  text-shadow: 0 6px 0 #000, 0 0 40px var(--hype-glow);
+  transform: rotate(-4deg);
+}
+.hype-text span {
+  max-width: 22rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: #000c;
+  font-size: clamp(1rem, 4.5vw, 1.3rem);
+  font-weight: 800;
+}
+.hype-level-1 .hype-text strong { font-size: clamp(2.4rem, 13vw, 5rem); }
+.hype-level-5 { animation: hype-flash 450ms ease-out, hype-strobe 300ms steps(2) 450ms 3; }
+.hype-bit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 12px;
+  height: 18px;
+  border-radius: 3px;
+  opacity: 0;
+  animation: hype-burst 1.4s cubic-bezier(0.1, 0.8, 0.3, 1) var(--delay) forwards;
+}
+.hype-bit.emoji { width: auto; height: auto; background: none; font-size: 2.4rem; }
+.hype-shake { animation: hype-shake 500ms ease-in-out 2; }
+@keyframes hype-flash { from { background-color: rgba(255, 255, 255, 0.9); } }
+@keyframes hype-strobe { 50% { background-color: color-mix(in srgb, var(--hype-glow) 60%, transparent); } }
+@keyframes hype-zoom { from { transform: scale(0.1) rotate(-25deg); opacity: 0; } 60% { transform: scale(1.25) rotate(6deg); opacity: 1; } }
+@keyframes hype-bounce { 50% { transform: scale(1.08); } }
+@keyframes hype-burst {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.3); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(1.1); }
+}
+@keyframes hype-shake {
+  20% { transform: translate(calc(-1 * var(--hype-shake)), var(--hype-shake)) rotate(-1deg); }
+  40% { transform: translate(var(--hype-shake), calc(-1 * var(--hype-shake))) rotate(1deg); }
+  60% { transform: translate(calc(-1 * var(--hype-shake)), 0) rotate(-0.5deg); }
+  80% { transform: translate(var(--hype-shake), var(--hype-shake)) rotate(0.5deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  /* Hype mode keeps its text and colours, without shake or flying particles. */
+  .hype-bit { display: none; }
 }
