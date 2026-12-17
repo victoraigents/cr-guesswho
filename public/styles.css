@@ -598,7 +598,34 @@ body.in-game .toast.show { transform: translate(-50%, 0); }
   animation: hype-burst 1.4s cubic-bezier(0.1, 0.8, 0.3, 1) var(--delay) forwards;
 }
 .hype-bit.emoji { width: auto; height: auto; background: none; font-size: 2.4rem; }
-.hype-shake { animation: hype-shake 500ms ease-in-out 2; }
+/* One short, gentle shake, for the biggest moments only. */
+.hype-shake { --hype-shake: 4px; animation: hype-shake 450ms ease-in-out 1; }
+/* Hype mode: the cards themselves move. */
+.hype-on .board { perspective: 900px; }
+.card.hype-flip-down { animation: hype-flip-down 420ms ease-out; }
+.card.hype-flip-up { animation: hype-flip-up 480ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+.card.hype-smash { z-index: 2; animation: hype-smash 650ms cubic-bezier(0.5, 0, 0.6, 1); }
+.card.hype-wave { animation: hype-wave 420ms ease-in-out var(--wave-delay, 0ms); }
+@keyframes hype-flip-down {
+  0% { transform: rotateY(0) scale(1); }
+  45% { transform: rotateY(90deg) scale(1.12); }
+  100% { transform: rotateY(0) scale(1); }
+}
+@keyframes hype-flip-up {
+  0% { transform: rotateY(-90deg) scale(0.8); }
+  100% { transform: rotateY(0) scale(1); }
+}
+@keyframes hype-smash {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.35) rotate(-6deg); }
+  50% { transform: scale(0.82) rotate(3deg); }
+  65% { transform: scale(1.06) rotate(-2deg); }
+  100% { transform: scale(1); }
+}
+@keyframes hype-wave {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-10px) scale(1.06); }
+}
 @keyframes hype-flash { from { background-color: rgba(255, 255, 255, 0.9); } }
 @keyframes hype-strobe { 50% { background-color: color-mix(in srgb, var(--hype-glow) 60%, transparent); } }
 @keyframes hype-zoom { from { transform: scale(0.1) rotate(-25deg); opacity: 0; } 60% { transform: scale(1.25) rotate(6deg); opacity: 1; } }

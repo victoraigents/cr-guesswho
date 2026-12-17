@@ -26,11 +26,12 @@ Each player can turn on **Hype animations**, on the home screen or in the in-gam
 - **All game long**: random explosions, rising elixir drops, crowns and emoji, emote bubbles, lightning, a glowing arena and sparks wherever you tap. These effects never block a tap.
 - **Arena callouts** on the clock: BATTLE!, then 2x ELIXIR! after 1 minute, OVERTIME!, 3x ELIXIR! and SUDDEN DEATH!
 - **Reactions**: an explosion and a spell shout (FIREBALL!, THE LOG!…) on every card you rule out, a hit on the opponent's counter when they rule cards out, YES / NO stamps on answers, banners for incoming questions, your turn and guess mode.
-- **Big full-screen animations** with flashes, shake, confetti and emoji when the opponent gets down to 10, 5, 3, 2 and then 1 card left; when your own board gets down to 5, 2 and then 1 card left; on a wrong guess; and at the end (a crown rain on victory, a fallen king tower on defeat). Each milestone plays once per game and resets on a rematch. A big animation lasts about 2 seconds, and a tap dismisses it.
+- **Big full-screen animations** with flashes, confetti and emoji when the opponent gets down to 10, 5, 3, 2 and then 1 card left; when your own board gets down to 5, 2 and then 1 card left; on a wrong guess; and at the end (a crown rain on victory, a fallen king tower on defeat). Each milestone plays once per game and resets on a rematch. A big animation lasts about 2 seconds, and a tap dismisses it. Only the biggest moments (a last card, victory) also give the screen one short shake.
+- **The cards move**: a card you rule out flips over as it explodes, a card you bring back flips up again, your own wrong guess smashes the crossed card, and a wave runs across your board when your turn starts.
 
 **Hype sound** (on by default, with a switch under Hype animations and a 🔊 button in the game's top bar) adds explosions, airhorns, fanfares and a battle beat that speeds up as someone gets close to the end. Every sound is synthesized in the browser with the Web Audio API: there are no audio files. Browsers only start audio after a tap, so sound begins with your first tap on the page.
 
-With the system's reduced-motion setting, the text and colours stay but the shake and particles are dropped.
+With the system's reduced-motion setting, the text and colours stay but the shake, the card animations and the particles are dropped.
 
 ## Implementation plan
 

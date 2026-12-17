@@ -398,6 +398,7 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
         toast(`${oppName()} guessed ${name} — wrong!`);
       }
       hype.play({ kind: 'wrong-guess', by: last.by, card: name }, oppName());
+      if (last.by === 'you') hype.react('smash', { el: els.board.querySelector(`[data-key="${CSS.escape(last.key)}"]`) });
     }
     ui.lastWrongGuess = wrongGuess;
     notifyHype(prevRoom);
@@ -440,7 +441,12 @@ export function createGameScreen(root, { send, leave, toast, hype }) {
       if (entry.kind === 'answer') hype.react('answer', { yes: entry.yes });
     }
     const yourTurn = g.phase === 'ask' && g.turn === 'you';
-    if (yourTurn && !(prev.phase === 'ask' && prev.turn === 'you')) setTimeout(() => hype.react('your-turn'), 700);
+    if (yourTurn && !(prev.phase === 'ask' && prev.turn === 'you')) {
+      setTimeout(() => {
+        hype.react('your-turn');
+        hype.react('wave', { el: els.board });
+      }, 700);
+    }
     if (prev.phase === 'choose' && !prev.secret && g.secret) {
       hype.react('chosen', { el: els.panel.querySelector('.secret') });
     }

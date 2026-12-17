@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  OPPONENT_MILESTONES, OWN_MILESTONES, newMilestones, reachMilestones, hypeMessage, createHype,
+  shakesScreen, OPPONENT_MILESTONES, OWN_MILESTONES, newMilestones, reachMilestones, hypeMessage, createHype,
   BATTLE_CALLOUTS, dueCallout, tension, beatTempo, ambientDelay, SPELL_SHOUTS, EMOTES, AMBIENT_EMOJI, pick, messageSound,
 } from '../public/js/hype.js';
 
@@ -176,4 +176,24 @@ test('reactions do nothing while hype is off, and the sound preference goes thro
   assert.equal(changes, 1);
   hype.startGame(() => null);
   hype.stop();
+});
+
+test('only the very biggest moments shake the screen', () => {
+  const shakes = (event) => shakesScreen(event);
+  assert.equal(shakes({ kind: 'win' }), true);
+  assert.equal(shakes({ kind: 'milestone', side: 'opponent', count: 1 }), true);
+  assert.equal(shakes({ kind: 'milestone', side: 'own', count: 1 }), true);
+  for (const count of [10, 5, 3, 2]) assert.equal(shakes({ kind: 'milestone', side: 'opponent', count }), false, `opponent ${count}`);
+  for (const count of [5, 2]) assert.equal(shakes({ kind: 'milestone', side: 'own', count }), false, `own ${count}`);
+  assert.equal(shakes({ kind: 'loss' }), false);
+  assert.equal(shakes({ kind: 'wrong-guess', by: 'you', card: 'Knight' }), false);
+  assert.equal(shakes({ kind: 'wrong-guess', by: 'opponent', card: 'Knight' }), false);
+  assert.equal(shakes(undefined), false);
+});
+
+test('messages carry the shake rule', () => {
+  assert.equal(hypeMessage({ kind: 'win' }).shake, true);
+  assert.equal(hypeMessage({ kind: 'milestone', side: 'opponent', count: 1 }, 'Bob').shake, true);
+  assert.equal(hypeMessage({ kind: 'milestone', side: 'opponent', count: 5 }, 'Bob').shake, false);
+  assert.equal(hypeMessage({ kind: 'loss' }, 'Bob').shake, false);
 });
